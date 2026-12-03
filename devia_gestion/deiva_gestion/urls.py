@@ -22,27 +22,12 @@ from django.contrib import admin
 from django.contrib.auth import views as auth_views
 from django.contrib.auth.views import redirect_to_login
 from django.conf import settings
+from django.core.exceptions import PermissionDenied
 from django.http import Http404, HttpResponse
 from django.urls import path, re_path, include
 from django.views.generic import RedirectView
 from gestion_depot.forms import LoginForm
-from gestion_depot.models import ParametresEntreprise
-
-
-def _est_fond_login_public(full_path, media_root):
-    """Autorise l'accès anonyme uniquement à l'image de fond de la page de connexion.
-
-    Les autres fichiers de MEDIA_ROOT restent protégés (authentification requise).
-    """
-    entreprise = ParametresEntreprise.get_singleton()
-    fond = entreprise.fond_login
-    if not fond:
-        return False
-    try:
-        fond_path = (media_root / fond.name).resolve()
-    except (ValueError, OSError):
-        return False
-    return full_path == fond_path
+from gestion_depot.media_access import est_fond_login_public, peut_acceder_media
 
 
 def protected_media(request, path):
@@ -50,8 +35,11 @@ def protected_media(request, path):
     full_path = (media_root / path).resolve()
     if not full_path.is_relative_to(media_root) or not full_path.is_file():
         raise Http404
-    if not request.user.is_authenticated and not _est_fond_login_public(full_path, media_root):
-        return redirect_to_login(request.get_full_path())
+    if not request.user.is_authenticated:
+        if not est_fond_login_public(full_path, media_root):
+            return redirect_to_login(request.get_full_path())
+    elif not peut_acceder_media(request.user, path):
+        raise PermissionDenied
     ct = _guess_type(full_path.name)
     content_type = ct[0] if ct and ct[0] else 'application/octet-stream'
     safe_name = _re.sub(r'[^\w\-. ]', '_', full_path.name)

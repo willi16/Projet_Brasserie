@@ -36,6 +36,9 @@ def dt_json(request, qs, columns, searchable, order_map, serializer,
     if length > 500:
         length = 500
 
+    # Total avant filtres/recherche (mais après restriction des droits d'accès)
+    records_total = qs.count()
+
     if filter_fn:
         qs = filter_fn(qs, request)
 
@@ -73,7 +76,7 @@ def dt_json(request, qs, columns, searchable, order_map, serializer,
             prefix = '-' if order_dir == 'desc' else ''
             qs = qs.order_by(f'{prefix}{expr}')
 
-    records_total = qs.count()
+    records_filtered = qs.count()
     page_qs = qs[start:start + length]
 
     context = {'request': request, 'csrf': get_token(request)}
@@ -82,6 +85,6 @@ def dt_json(request, qs, columns, searchable, order_map, serializer,
     return JsonResponse({
         'draw': draw,
         'recordsTotal': records_total,
-        'recordsFiltered': records_total,
+        'recordsFiltered': records_filtered,
         'data': data,
     })

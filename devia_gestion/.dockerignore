@@ -11,3 +11,14 @@ docker-compose.yml
 README.md
 staticfiles/
 media/
+node_modules/
+db.sqlite3
+db.sqlite3-*
+docs/
+letsencrypt/
+tailwind/
+.pytest_cache/
+*.log
+texput.log
+*.zip
+.env.*

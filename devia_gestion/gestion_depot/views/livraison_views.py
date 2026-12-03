@@ -18,6 +18,7 @@ def creer_bon_livraison(request):
         produits = request.POST.getlist('produit')
         modeles = request.POST.getlist('modele')
         prix_achats = request.POST.getlist('prix_achat_casier')
+        prix_ventes = request.POST.getlist('prix_vente_casier')
         quantites = request.POST.getlist('quantite')
 
         if not produits:
@@ -48,10 +49,13 @@ def creer_bon_livraison(request):
         if len(longueurs) != 1:
             messages.error(request, "Données du formulaire incomplètes.")
             return redirect('gestion_depot:creer_bon_livraison')
+        if prix_ventes and len(prix_ventes) != len(produits):
+            messages.error(request, "Données du formulaire incomplètes.")
+            return redirect('gestion_depot:creer_bon_livraison')
 
         # Préparer toutes les lignes avant toute écriture en base
         lignes_a_creer = []
-        for p, m, pa, q in zip(produits, modeles, prix_achats, quantites):
+        for index, (p, m, pa, q) in enumerate(zip(produits, modeles, prix_achats, quantites)):
             try:
                 prod = produits_dict.get(int(p))
             except (ValueError, TypeError):
@@ -75,6 +79,37 @@ def creer_bon_livraison(request):
                 messages.error(request, f"Prix d'achat invalide pour {prod.nom}.")
                 return redirect('gestion_depot:creer_bon_livraison')
 
+            prix_vente_saisi = None
+            if prix_ventes:
+                valeur_vente = (prix_ventes[index] or '').strip()
+                if valeur_vente:
+                    try:
+                        prix_vente_saisi = Decimal(valeur_vente)
+                    except (ValueError, TypeError, InvalidOperation):
+                        messages.error(request, f"Prix de vente invalide pour {prod.nom}.")
+                        return redirect('gestion_depot:creer_bon_livraison')
+                    if prix_vente_saisi <= 0 or prix_vente_saisi > Decimal('99999999.99'):
+                        messages.error(request, f"Prix de vente invalide pour {prod.nom}.")
+                        return redirect('gestion_depot:creer_bon_livraison')
+                    prix_vente_saisi = prix_vente_saisi.quantize(Decimal('0.01'))
+
+            if prix_vente_saisi is not None:
+                prix_vente = prix_vente_saisi
+                mode_prix_vente = 'direct'
+            elif prod.mode_prix_vente == 'direct':
+                prix_vente = (prod.prix_vente_casier or Decimal('0')).quantize(Decimal('0.01'))
+                mode_prix_vente = 'direct'
+            else:
+                prix_vente = prod.prix_vente_calcule(prix_achat)
+                mode_prix_vente = 'pourcentage'
+
+            if prix_vente <= 0 or prix_vente < prix_achat:
+                messages.error(
+                    request,
+                    f"Le prix de vente de {prod.nom} doit être supérieur ou égal au prix d'achat ({prix_achat} FCFA).",
+                )
+                return redirect('gestion_depot:creer_bon_livraison')
+
             # Modèle de casier attendu : petit modèle (< 50cl) → 24 bouteilles ;
             # grand modèle (>= 50cl) → casier du produit (12 ou 20 bouteilles).
             # Les produits non suivis (eau, boisson, canette) gardent le contenu
@@ -85,7 +120,7 @@ def creer_bon_livraison(request):
             else:
                 casier_contenu = prod.casier_contenu
 
-            lignes_a_creer.append((prod, quantite, casier_contenu, prix_achat))
+            lignes_a_creer.append((prod, quantite, casier_contenu, prix_achat, prix_vente, mode_prix_vente))
 
         with transaction.atomic():
             bon = BonLivraison.objects.create(
@@ -93,7 +128,7 @@ def creer_bon_livraison(request):
                 utilisateur=request.user,
             )
 
-            for prod, quantite, casier_contenu, prix_achat in lignes_a_creer:
+            for prod, quantite, casier_contenu, prix_achat, prix_vente, mode_prix_vente in lignes_a_creer:
                 ligne = LigneLivraison.objects.create(
                     bon=bon,
                     produit=prod,
@@ -109,11 +144,12 @@ def creer_bon_livraison(request):
                     fournisseur=fournisseur_obj,
                     utilisateur=request.user,
                 )
-                # Mettre à jour les prix du produit : achat = prix renseigné, vente = achat × (1 + %)
-                pourcentage = prod.pourcentage_prix_vente or Decimal('0')
+                # Mettre à jour les prix du produit : achat = prix renseigné,
+                # vente = prix saisi directement ou achat × (1 + %).
                 prod.prix_achat_casier = prix_achat
-                prod.prix_vente_casier = (prix_achat * (Decimal('1') + pourcentage / Decimal('100'))).quantize(Decimal('0.01'))
-                prod.save(update_fields=['prix_achat_casier', 'prix_vente_casier'])
+                prod.prix_vente_casier = prix_vente
+                prod.mode_prix_vente = mode_prix_vente
+                prod.save(update_fields=['prix_achat_casier', 'prix_vente_casier', 'mode_prix_vente'])
 
             UserActionLog.log_action(
                 request.user, 'création_livraison', module='livraisons',
@@ -132,6 +168,9 @@ def creer_bon_livraison(request):
             'id': p.id,
             'nom': p.nom,
             'prix_achat': f"{float(p.prix_achat_casier):.2f}",
+            'prix_vente': f"{float(p.prix_vente_casier):.2f}",
+            'pourcentage': f"{float(p.pourcentage_prix_vente):.2f}",
+            'mode': p.mode_prix_vente,
             'casier': p.casier_contenu,
             'tracked': 1 if categorie_casiers else 0,
             'modeles_json': json.dumps([modele_livraison]) if categorie_casiers else '[]',

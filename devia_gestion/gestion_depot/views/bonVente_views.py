@@ -14,6 +14,7 @@ from gestion_depot.models import BonVente, Client, LigneVente, Produit, Mouvemen
 from gestion_depot.models.userActionLog import UserActionLog
 from gestion_depot.models.produit import CATEGORIES_AVEC_CASIERS
 from gestion_depot.views.casier_views import produit_casier_du_bon
+from gestion_depot.decorators import group_required
 
 
 def _purge_texte(value):
@@ -27,6 +28,9 @@ def _purge_texte(value):
 
 FRACTION_MIN = Decimal('0.25')
 FRACTION_MAX = Decimal('9.99')
+QUANTITE_MAX = Decimal('999.99')
+CLIENT_NOM_MAX = 100
+MAX_LIGNES = 200
 TYPES_PAIEMENT_VALIDES = {'especes', 'credit'}
 
 
@@ -46,7 +50,7 @@ def stocks_disponibles(produits):
     return {pid: (stock or 0) for pid, stock in rows}
 
 
-@login_required
+@group_required('Caissier', 'Gérant', 'Admin')
 def creer_bon_vente(request):
     if request.method == 'POST':
         client_nom = _purge_texte(request.POST.get('client_nom') or '')
@@ -57,13 +61,28 @@ def creer_bon_vente(request):
         quantites = request.POST.getlist('quantite')
         modeles = request.POST.getlist('modele')
 
-        # Vérifier que les listes ne sont pas vides
+        # Vérifier que les listes ne sont pas vides et cohérentes
         if not produits or not all(quantites):
             messages.error(request, "Veuillez remplir tous les champs du formulaire.")
             return redirect('gestion_depot:creer_bon_vente')
 
+        if not (len(produits) == len(fractions) == len(quantites)):
+            messages.error(request, "Données du formulaire incohérentes. Veuillez réessayer.")
+            return redirect('gestion_depot:creer_bon_vente')
+
+        if len(produits) > MAX_LIGNES:
+            messages.error(request, f"Un bon ne peut pas contenir plus de {MAX_LIGNES} lignes.")
+            return redirect('gestion_depot:creer_bon_vente')
+
         if not client_nom:
             messages.error(request, "Le nom du client est obligatoire.")
+            return redirect('gestion_depot:creer_bon_vente')
+
+        if len(client_nom) > CLIENT_NOM_MAX:
+            messages.error(
+                request,
+                f"Le nom du client est trop long ({CLIENT_NOM_MAX} caractères maximum).",
+            )
             return redirect('gestion_depot:creer_bon_vente')
 
         if type_paiement not in TYPES_PAIEMENT_VALIDES:
@@ -80,8 +99,13 @@ def creer_bon_vente(request):
             return redirect('gestion_depot:creer_bon_vente')
 
         for f in fractions_dec:
-            if not (FRACTION_MIN <= f <= FRACTION_MAX):
+            if not f.is_finite() or not (FRACTION_MIN <= f <= FRACTION_MAX):
                 messages.error(request, f"Fraction invalide. Valeur comprise entre {FRACTION_MIN} et {FRACTION_MAX}.")
+                return redirect('gestion_depot:creer_bon_vente')
+
+        for q in quantites_dec:
+            if not q.is_finite() or q <= 0 or q > QUANTITE_MAX:
+                messages.error(request, f"Quantité invalide. Valeur comprise entre 0 et {QUANTITE_MAX}.")
                 return redirect('gestion_depot:creer_bon_vente')
 
         # Récupérer les produits en une seule requête
@@ -309,10 +333,17 @@ def annuler_bon_vente(request, id):
     return redirect('gestion_depot:liste_bons_vente')
 
 
-@login_required
+@group_required('Caissier', 'Gérant', 'Admin')
 def liste_bons_vente(request):
-    # Vérifie si l'utilisateur est caissier
-    is_caissier = request.user.groups.filter(name='Caissier').exists()
+    # Un caissier ne voit que ses propres ventes, sauf s'il a aussi un rôle
+    # supérieur (Gérant/Admin) ou est superutilisateur.
+    est_privilegie = request.user.is_superuser or request.user.groups.filter(
+        name__in=['Gérant', 'Admin']
+    ).exists()
+    is_caissier = (
+        request.user.groups.filter(name='Caissier').exists()
+        and not est_privilegie
+    )
 
     if is_caissier:
         bons = BonVente.objects.filter(vendeur=request.user)
@@ -362,7 +393,7 @@ def liste_bons_vente(request):
     })
 
 
-@login_required
+@group_required('Caissier', 'Gérant', 'Admin')
 def detail_bon_vente(request, id):
     bon = get_object_or_404(
         BonVente.objects.select_related('client', 'vendeur').prefetch_related('lignes__produit'),

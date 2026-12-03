@@ -13,13 +13,14 @@
       {{ formset.management_form }}
 
       <div class="overflow-x-auto">
-        <table class="table">
+        <table class="table produits-table">
           <thead>
             <tr>
               <th>Nom</th>
               <th>Catégorie</th>
               <th>Contenu casier</th>
-              <th>% prix de vente</th>
+              <th>Mode prix de vente</th>
+              <th>Prix de vente / majoration</th>
               <th>Seuil d'alerte</th>
             </tr>
           </thead>
@@ -29,7 +30,17 @@
               <td>{{ form.nom|as_crispy_field }}</td>
               <td>{{ form.categorie|as_crispy_field }}</td>
               <td>{{ form.casier_contenu|as_crispy_field }}</td>
-              <td>{{ form.pourcentage_prix_vente|as_crispy_field }}</td>
+              <td>{{ form.mode_prix_vente|as_crispy_field }}</td>
+              <td>
+                <div class="prix-pourcentage"{% if form.mode_prix_vente.value == 'direct' %} style="display:none"{% endif %}>
+                  <span class="mb-1 block text-xs font-medium text-gray-500 dark:text-gray-400">Majoration (%) appliquée au prix d'achat</span>
+                  {{ form.pourcentage_prix_vente|as_crispy_field }}
+                </div>
+                <div class="prix-direct"{% if form.mode_prix_vente.value != 'direct' %} style="display:none"{% endif %}>
+                  <span class="mb-1 block text-xs font-medium text-gray-500 dark:text-gray-400">Prix de vente final (FCFA)</span>
+                  {{ form.prix_vente_casier|as_crispy_field }}
+                </div>
+              </td>
               <td>{{ form.seuil_alerte|as_crispy_field }}</td>
             </tr>
             {% endfor %}
@@ -50,8 +61,11 @@
         affichent un <strong>emballage</strong> (avec le contenu correspondant) ; les <strong>canettes</strong> n'ont pas de casier.
       </p>
       <p class="text-xs text-gray-500 dark:text-gray-400 mt-3">
-        Le <strong>pourcentage de prix de vente</strong> sert à calculer le prix de vente à partir du
-        <strong>prix d'achat</strong> renseigné à la livraison : prix de vente = prix d'achat × (1 + pourcentage / 100).
+        En mode <strong>pourcentage</strong>, la valeur saisie est une <strong>majoration</strong> :
+        le prix de vente sera calculé plus tard à la livraison avec
+        <strong>prix d'achat × (1 + pourcentage / 100)</strong>.
+        En mode <strong>prix direct</strong>, la valeur saisie est le <strong>prix de vente final</strong>
+        en FCFA par casier ; il est conservé aux livraisons suivantes.
       </p>
 
       <div class="flex gap-2 mt-4">
@@ -63,10 +77,47 @@
   </div>
 </div>
 
+<style>
+  .produits-table td {
+    vertical-align: top;
+  }
+  .produits-table .produit-row .mb-3 {
+    margin-bottom: 0;
+  }
+  .produits-table .produit-row label,
+  .produits-table .produit-row small {
+    display: none;
+  }
+</style>
+
 {{ casiers_par_categorie|json_script:"casiers-par-categorie" }}
 <script>
   document.addEventListener('DOMContentLoaded', function () {
-    const casiersParCategorie = JSON.parse(document.getElementById('casiers-par-categorie').textContent);
+    function basculerModePrix(row) {
+      const modeSelect = row.querySelector('select[name$="-mode_prix_vente"]');
+      const blocPourcentage = row.querySelector('.prix-pourcentage');
+      const blocPrixDirect = row.querySelector('.prix-direct');
+      const direct = modeSelect && modeSelect.value === 'direct';
+      if (blocPourcentage) blocPourcentage.style.display = direct ? 'none' : '';
+      if (blocPrixDirect) blocPrixDirect.style.display = direct ? '' : 'none';
+    }
+
+    const modeSelects = document.querySelectorAll('select[name$="-mode_prix_vente"]');
+    for (let i = 0; i < modeSelects.length; i += 1) {
+      const select = modeSelects[i];
+      const row = select.closest('tr');
+      select.addEventListener('change', function () { basculerModePrix(row); });
+      basculerModePrix(row);
+    }
+
+    const casierData = document.getElementById('casiers-par-categorie');
+    if (!casierData) return;
+    let casiersParCategorie;
+    try {
+      casiersParCategorie = JSON.parse(casierData.textContent);
+    } catch (e) {
+      return;
+    }
 
     function capaciteCl(nom) {
       const m = String(nom || '').match(/([\d.,]+)\s*(ml|cl|l)/i);
@@ -105,13 +156,17 @@
       if (!casierSelect.value && values.length) casierSelect.value = values[0];
     }
 
-    document.querySelectorAll('select[name$="-categorie"]').forEach(function (select) {
+    const categorieSelects = document.querySelectorAll('select[name$="-categorie"]');
+    for (let i = 0; i < categorieSelects.length; i += 1) {
+      const select = categorieSelects[i];
       select.addEventListener('change', function () { updateCasierOptions(select.closest('tr')); });
       updateCasierOptions(select.closest('tr'));
-    });
-    document.querySelectorAll('input[name$="-nom"]').forEach(function (input) {
+    }
+    const nomInputs = document.querySelectorAll('input[name$="-nom"]');
+    for (let i = 0; i < nomInputs.length; i += 1) {
+      const input = nomInputs[i];
       input.addEventListener('input', function () { updateCasierOptions(input.closest('tr')); });
-    });
+    }
   });
 </script>
 {% endblock %}

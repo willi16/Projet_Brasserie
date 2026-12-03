@@ -1,5 +1,8 @@
 import json
+import shutil
+import tempfile
 from decimal import Decimal
+from pathlib import Path
 from django.test import TestCase, override_settings
 from django.test import Client as DjangoClient
 from django.urls import reverse
@@ -887,7 +890,8 @@ class DataTableTests(BaseTest):
         BonVente.objects.create(vendeur=self.caissier, client=self.client_test, type_paiement='especes', statut='annule')
         response = self._get('dt_bons_vente', {'statut': 'valide'}, username='gerant1')
         payload = response.json()
-        self.assertEqual(payload['recordsTotal'], 1)
+        self.assertEqual(payload['recordsTotal'], 2)
+        self.assertEqual(payload['recordsFiltered'], 1)
         self.assertEqual(payload['data'][0]['statut_html'].find('badge-success') != -1, True)
 
     def test_casiers_ok_avec_filtre(self):
@@ -914,7 +918,8 @@ class DataTableTests(BaseTest):
     def test_users_filtre_groupe(self):
         response = self._get('dt_users', {'group': 'Gérant'}, username='admin1')
         payload = response.json()
-        self.assertEqual(payload['recordsTotal'], 1)
+        self.assertEqual(payload['recordsFiltered'], 1)
+        self.assertGreaterEqual(payload['recordsTotal'], 3)
         self.assertEqual(payload['data'][0]['username'], 'gerant1')
 
     def test_logs_ok_pour_admin(self):
@@ -940,3 +945,343 @@ class DataTableTests(BaseTest):
             response = self.http_client.get(reverse(f'gestion_depot:{url_name}'))
             self.assertEqual(response.status_code, 200, msg=f'{url_name} renvoie {response.status_code}')
             self.assertContains(response, 'DataTable')
+
+
+class SecuriteTests(BaseTest):
+    """Tests de non-régression sur les contrôles d'accès et la robustesse."""
+
+    def setUp(self):
+        super().setUp()
+        self.media_root = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.media_root, True)
+        override = override_settings(MEDIA_ROOT=self.media_root)
+        override.enable()
+        self.addCleanup(override.disable)
+
+    def _ecrire_media(self, rel_path, contenu=b'x'):
+        full = Path(self.media_root) / rel_path
+        full.parent.mkdir(parents=True, exist_ok=True)
+        full.write_bytes(contenu)
+        return rel_path
+
+    def test_ventes_refusees_sans_role(self):
+        User.objects.create_user(username='sansrole', password='pass12345')
+        self.http_client.login(username='sansrole', password='pass12345')
+        for url_name in ('liste_bons_vente', 'creer_bon_vente', 'dt_bons_vente'):
+            response = self.http_client.get(reverse(f'gestion_depot:{url_name}'))
+            self.assertEqual(response.status_code, 403, msg=url_name)
+
+    def test_ventes_creer_refuse_sans_role_en_post(self):
+        User.objects.create_user(username='sansrole', password='pass12345')
+        self.http_client.login(username='sansrole', password='pass12345')
+        response = self.http_client.post(reverse('gestion_depot:creer_bon_vente'), {
+            'client_nom': 'Client',
+            'type_paiement': 'especes',
+            'produit': [str(self.produit.id)],
+            'fraction': ['1'],
+            'quantite': ['1'],
+        })
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual(BonVente.objects.count(), 0)
+
+    def test_manage_users_id_invalide_ne_plante_pas(self):
+        self.http_client.login(username='admin1', password='pass12345')
+        response = self.http_client.post(reverse('gestion_depot:manage_users'), {
+            'user_id': 'abc', 'action': 'deactivate',
+        })
+        self.assertRedirects(response, reverse('gestion_depot:manage_users'))
+
+    def test_manage_users_action_invalide(self):
+        user = User.objects.create_user(username='cible', password='pass12345')
+        self.http_client.login(username='admin1', password='pass12345')
+        response = self.http_client.post(reverse('gestion_depot:manage_users'), {
+            'user_id': user.id, 'action': 'supprimer',
+        })
+        self.assertRedirects(response, reverse('gestion_depot:manage_users'))
+        user.refresh_from_db()
+        self.assertTrue(user.is_active)
+
+    def test_media_carte_id_reservee_au_proprietaire_et_admin(self):
+        rel = self._ecrire_media('cartes_id/recto/id.jpg')
+        ProfilUtilisateur.objects.update_or_create(user=self.caissier, defaults={'carte_id_recto': rel})
+        User.objects.create_user(username='autre', password='pass12345')
+
+        self.http_client.login(username='autre', password='pass12345')
+        self.assertEqual(self.http_client.get(f'/media/{rel}').status_code, 403)
+
+        self.http_client.logout()
+        self.http_client.login(username='gerant1', password='pass12345')
+        self.assertEqual(self.http_client.get(f'/media/{rel}').status_code, 403)
+
+        self.http_client.logout()
+        self.http_client.login(username='caissier1', password='pass12345')
+        self.assertEqual(self.http_client.get(f'/media/{rel}').status_code, 200)
+
+        self.http_client.logout()
+        self.http_client.login(username='admin1', password='pass12345')
+        self.assertEqual(self.http_client.get(f'/media/{rel}').status_code, 200)
+
+    def test_media_facture_reservee_au_vendeur_et_gestionnaires(self):
+        rel = self._ecrire_media('factures/f.pdf', b'%PDF-1.4')
+        BonVente.objects.create(
+            vendeur=self.caissier, client=self.client_test,
+            type_paiement='especes', facture_pdf=rel,
+        )
+        User.objects.create_user(username='autre', password='pass12345')
+
+        self.http_client.login(username='autre', password='pass12345')
+        self.assertEqual(self.http_client.get(f'/media/{rel}').status_code, 403)
+
+        self.http_client.logout()
+        self.http_client.login(username='caissier1', password='pass12345')
+        self.assertEqual(self.http_client.get(f'/media/{rel}').status_code, 200)
+
+        self.http_client.logout()
+        self.http_client.login(username='gerant1', password='pass12345')
+        self.assertEqual(self.http_client.get(f'/media/{rel}').status_code, 200)
+
+    def test_media_rapport_reserve_aux_gestionnaires(self):
+        rel = self._ecrire_media('rapports/rapport.pdf', b'%PDF-1.4')
+        self.http_client.login(username='caissier1', password='pass12345')
+        self.assertEqual(self.http_client.get(f'/media/{rel}').status_code, 403)
+
+        self.http_client.logout()
+        self.http_client.login(username='gerant1', password='pass12345')
+        self.assertEqual(self.http_client.get(f'/media/{rel}').status_code, 200)
+
+    def test_media_entreprise_accessible_aux_authentifies(self):
+        rel = self._ecrire_media('entreprise/logo.png', b'png')
+        self.http_client.login(username='caissier1', password='pass12345')
+        self.assertEqual(self.http_client.get(f'/media/{rel}').status_code, 200)
+
+        self.http_client.logout()
+        response = self.http_client.get(f'/media/{rel}')
+        self.assertEqual(response.status_code, 302)
+        self.assertIn('/login/', response['Location'])
+
+    def test_serve_protected_document_applique_les_memes_droits(self):
+        rel = self._ecrire_media('cartes_id/verso/id.jpg')
+        ProfilUtilisateur.objects.update_or_create(user=self.caissier, defaults={'carte_id_verso': rel})
+        User.objects.create_user(username='autre', password='pass12345')
+        url = reverse('gestion_depot:serve_protected_document', args=[rel])
+
+        self.http_client.login(username='autre', password='pass12345')
+        self.assertEqual(self.http_client.get(url).status_code, 403)
+
+        self.http_client.logout()
+        self.http_client.login(username='caissier1', password='pass12345')
+        self.assertEqual(self.http_client.get(url).status_code, 200)
+
+    def test_creer_bon_vente_listes_incoherentes(self):
+        self.http_client.login(username='caissier1', password='pass12345')
+        response = self.http_client.post(reverse('gestion_depot:creer_bon_vente'), {
+            'client_nom': 'Client',
+            'type_paiement': 'especes',
+            'produit': [str(self.produit.id)],
+            'fraction': ['1'],
+            'quantite': ['1', '2'],
+        })
+        self.assertRedirects(response, reverse('gestion_depot:creer_bon_vente'))
+        self.assertEqual(BonVente.objects.count(), 0)
+
+    def test_creer_bon_vente_client_nom_trop_long(self):
+        self.http_client.login(username='caissier1', password='pass12345')
+        response = self.http_client.post(reverse('gestion_depot:creer_bon_vente'), {
+            'client_nom': 'X' * 101,
+            'type_paiement': 'especes',
+            'produit': [str(self.produit.id)],
+            'fraction': ['1'],
+            'quantite': ['1'],
+        })
+        self.assertRedirects(response, reverse('gestion_depot:creer_bon_vente'))
+        self.assertEqual(BonVente.objects.count(), 0)
+
+    def test_creer_bon_vente_quantite_invalide(self):
+        self.http_client.login(username='caissier1', password='pass12345')
+        for quantite in ('-1', '0', '1000001', 'NaN'):
+            response = self.http_client.post(reverse('gestion_depot:creer_bon_vente'), {
+                'client_nom': 'Client',
+                'type_paiement': 'especes',
+                'produit': [str(self.produit.id)],
+                'fraction': ['1'],
+                'quantite': [quantite],
+            })
+            self.assertRedirects(response, reverse('gestion_depot:creer_bon_vente'))
+        self.assertEqual(BonVente.objects.count(), 0)
+
+    def test_profil_cree_automatiquement_si_absent(self):
+        user = User.objects.create_user(username='sansprofil', password='pass12345')
+        self.http_client.login(username='sansprofil', password='pass12345')
+        self.assertEqual(self.http_client.get(reverse('gestion_depot:profil_utilisateur')).status_code, 200)
+        self.assertTrue(ProfilUtilisateur.objects.filter(user=user).exists())
+        self.assertEqual(self.http_client.get(reverse('gestion_depot:modifier_profil')).status_code, 200)
+
+
+class ModePrixVenteTests(BaseTest):
+    def test_creation_produit_en_prix_direct(self):
+        self.http_client.login(username='gerant1', password='pass12345')
+        response = self.http_client.post(reverse('gestion_depot:ajouter_produit'), {
+            'nom': 'Prix direct 50cl',
+            'categorie': 'boisson',
+            'casier_contenu': '24',
+            'mode_prix_vente': 'direct',
+            'prix_vente_casier': '900',
+            'seuil_alerte': '5',
+        })
+        self.assertRedirects(response, reverse('gestion_depot:liste_produits'))
+        produit = Produit.objects.get(nom='Prix direct 50cl')
+        self.assertEqual(produit.mode_prix_vente, 'direct')
+        self.assertEqual(produit.prix_vente_casier, Decimal('900'))
+
+    def test_creation_multiple_en_prix_direct(self):
+        self.http_client.login(username='gerant1', password='pass12345')
+        donnees = {
+            'form-TOTAL_FORMS': '2',
+            'form-INITIAL_FORMS': '0',
+            'form-MIN_NUM_FORMS': '2',
+            'form-MAX_NUM_FORMS': '2',
+            'form-0-nom': 'Multi direct',
+            'form-0-categorie': 'eau',
+            'form-0-casier_contenu': '12',
+            'form-0-mode_prix_vente': 'direct',
+            'form-0-pourcentage_prix_vente': '',
+            'form-0-prix_vente_casier': '875',
+            'form-0-seuil_alerte': '5',
+            'form-1-nom': 'Multi pourcentage',
+            'form-1-categorie': 'eau',
+            'form-1-casier_contenu': '12',
+            'form-1-pourcentage_prix_vente': '10',
+            'form-1-seuil_alerte': '5',
+        }
+        response = self.http_client.post(
+            reverse('gestion_depot:produits_multi_create', args=[2]), donnees,
+        )
+        self.assertRedirects(response, reverse('gestion_depot:liste_produits'))
+        self.assertTrue(Produit.objects.filter(
+            nom='Multi direct', mode_prix_vente='direct', prix_vente_casier=Decimal('875')
+        ).exists())
+
+    def test_prix_direct_inferieur_au_prix_achat_rejete(self):
+        produit = Produit.objects.create(
+            nom='Direct trop bas', categorie='eau', casier_contenu=12,
+            prix_achat_casier=Decimal('1000'), prix_vente_casier=Decimal('1100'),
+            mode_prix_vente='direct', seuil_alerte=5,
+        )
+        self.http_client.login(username='gerant1', password='pass12345')
+        response = self.http_client.post(reverse('gestion_depot:modifier_produit', args=[produit.pk]), {
+            'nom': produit.nom,
+            'categorie': 'eau',
+            'casier_contenu': '12',
+            'mode_prix_vente': 'direct',
+            'prix_vente_casier': '950',
+            'seuil_alerte': '5',
+        })
+        self.assertEqual(response.status_code, 200)
+        produit.refresh_from_db()
+        self.assertEqual(produit.prix_vente_casier, Decimal('1100'))
+
+    def test_livraison_conserve_le_prix_direct_du_produit(self):
+        produit = Produit.objects.create(
+            nom='Direct conservé', categorie='eau', casier_contenu=12,
+            prix_achat_casier=Decimal('0'), prix_vente_casier=Decimal('1500'),
+            pourcentage_prix_vente=Decimal('25'), mode_prix_vente='direct', seuil_alerte=5,
+        )
+        self.http_client.login(username='gerant1', password='pass12345')
+        response = self.http_client.post(reverse('gestion_depot:creer_bon_livraison'), {
+            'fournisseur': str(self.fournisseur.id),
+            'produit': [str(produit.id)],
+            'modele': [''],
+            'prix_achat_casier': ['1000'],
+            'quantite': ['2'],
+        })
+        self.assertRedirects(response, reverse('gestion_depot:liste_livraisons'))
+        produit.refresh_from_db()
+        self.assertEqual(produit.prix_achat_casier, Decimal('1000'))
+        self.assertEqual(produit.prix_vente_casier, Decimal('1500'))
+        self.assertEqual(produit.mode_prix_vente, 'direct')
+
+    def test_livraison_accepte_un_prix_vente_saisi(self):
+        produit = Produit.objects.create(
+            nom='Ajustement livraison', categorie='eau', casier_contenu=12,
+            prix_achat_casier=Decimal('0'), prix_vente_casier=Decimal('0'),
+            pourcentage_prix_vente=Decimal('25'), seuil_alerte=5,
+        )
+        self.http_client.login(username='gerant1', password='pass12345')
+        response = self.http_client.post(reverse('gestion_depot:creer_bon_livraison'), {
+            'fournisseur': str(self.fournisseur.id),
+            'produit': [str(produit.id)],
+            'modele': [''],
+            'prix_achat_casier': ['1000'],
+            'prix_vente_casier': ['1800'],
+            'quantite': ['2'],
+        })
+        self.assertRedirects(response, reverse('gestion_depot:liste_livraisons'))
+        produit.refresh_from_db()
+        self.assertEqual(produit.prix_vente_casier, Decimal('1800'))
+        self.assertEqual(produit.mode_prix_vente, 'direct')
+
+    def test_livraison_refuse_prix_vente_inferieur_au_prix_achat(self):
+        self.http_client.login(username='gerant1', password='pass12345')
+        response = self.http_client.post(reverse('gestion_depot:creer_bon_livraison'), {
+            'fournisseur': str(self.fournisseur.id),
+            'produit': [str(self.produit.id)],
+            'modele': [''],
+            'prix_achat_casier': ['1000'],
+            'prix_vente_casier': ['900'],
+            'quantite': ['2'],
+        })
+        self.assertRedirects(response, reverse('gestion_depot:creer_bon_livraison'))
+        self.assertEqual(BonLivraison.objects.count(), 0)
+
+
+class DashboardGraphiquesTests(BaseTest):
+    def test_dashboard_gerant_affiche_les_graphiques_et_camemberts(self):
+        Mouvement.objects.create(
+            produit=self.produit, type_mouvement='entree',
+            quantite_casiers=Decimal('10'), utilisateur=self.admin,
+        )
+        bon = BonVente.objects.create(
+            vendeur=self.gerant, client=self.client_test, type_paiement='especes', statut='valide',
+        )
+        LigneVente.objects.create(
+            bon=bon, produit=self.produit,
+            fraction=Decimal('1.00'), quantite_casiers=Decimal('2'),
+        )
+        self.http_client.login(username='gerant1', password='pass12345')
+        response = self.http_client.get(reverse('gestion_depot:dashboard'))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.context['peut_voir_ventes'])
+        self.assertEqual(response.context['ca_7j'], 1500.0)
+        self.assertEqual(response.context['ca_30j'], 1500.0)
+        self.assertEqual(response.context['nombre_ventes_7j'], 1)
+        self.assertEqual(response.context['ticket_moyen'], 1500.0)
+        self.assertEqual(response.context['ventes_par_jour']['data'][-1], 1500.0)
+        self.assertEqual(response.context['ventes_par_categorie']['labels'], ['Boisson Gazeuse'])
+        self.assertEqual(response.context['ventes_par_categorie']['data'], [1500.0])
+        self.assertEqual(response.context['top_produits']['labels'], ['Coca-Cola 50cl'])
+        self.assertEqual(response.context['stock_par_categorie']['data'], [10.0])
+        self.assertEqual(response.context['valeur_stock'], 7000.0)
+        self.assertContains(response, 'id="chart-ventes-jour"')
+        self.assertContains(response, 'id="chart-stock-categories"')
+        self.assertContains(response, 'ventesJourChart')
+        self.assertContains(response, 'stockCategoriesChart')
+
+    def test_dashboard_sans_role_cache_les_donnees_de_vente(self):
+        utilisateur = User.objects.create_user(username='simple', password='pass12345')
+        self.http_client.login(username='simple', password='pass12345')
+        response = self.http_client.get(reverse('gestion_depot:dashboard'))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(response.context['peut_voir_ventes'])
+        self.assertEqual(response.context['ventes_par_jour']['data'], [])
+        self.assertNotContains(response, '<canvas id="ventesJourChart"')
+        self.assertContains(response, '<canvas id="stockCategoriesChart"')
+
+    def test_dashboard_caissier_voit_les_graphiques(self):
+        self.http_client.login(username='caissier1', password='pass12345')
+        response = self.http_client.get(reverse('gestion_depot:dashboard'))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.context['peut_voir_ventes'])
+        self.assertContains(response, 'ventesCategoriesChart')

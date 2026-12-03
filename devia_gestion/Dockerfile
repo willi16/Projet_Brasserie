@@ -3,6 +3,9 @@ FROM python:3.12-slim
 
 WORKDIR /app
 
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1
+
 # Dépendances système
 RUN apt-get update && apt-get install -y --no-install-recommends \
     gcc \
@@ -25,7 +28,9 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
 # Créer un utilisateur non-root
-RUN adduser --disabled-password --gecos '' appuser && chown -R appuser:appuser /app
+RUN adduser --disabled-password --gecos '' appuser \
+    && mkdir -p /app/media/factures /app/media/rapports /app/media/entreprise \
+    && chown -R appuser:appuser /app /app/media
 USER appuser
 
 
@@ -40,5 +45,7 @@ RUN sed -i 's/\r$//' start.sh cron_rapport.sh && chmod +x start.sh cron_rapport.
 # → On le fera dans start.sh au démarrage
 
 ENV PYTHONPATH=/app
+
+EXPOSE 8000
 
 CMD ["./start.sh"]

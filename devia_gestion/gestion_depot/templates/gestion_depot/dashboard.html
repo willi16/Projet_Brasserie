@@ -1,117 +1,547 @@
 {% extends "base.html" %}
+{% load static %}
 
-{% block title %}Dashboard{% endblock %}
+{% block title %}Tableau de bord{% endblock %}
 
 {% block content %}
-  {% if is_caissier or is_gerant %}
-  <div class="card mb-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-    <h5 class="font-semibold text-lg">Actions rapides</h5>
-    <div class="flex gap-2">
-      <a href="{% url 'gestion_depot:creer_bon_vente' %}" class="btn btn-primary">Créer une vente</a>
-      <a href="{% url 'gestion_depot:liste_produits' %}" class="btn btn-secondary">Voir les produits</a>
+<div class="space-y-6">
+  <section class="hero-panel">
+    <div class="relative z-10 flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
+      <div>
+        <p class="section-eyebrow">Vue d'ensemble</p>
+        <h1 class="mt-1 text-2xl font-bold tracking-tight text-white md:text-3xl">Tableau de bord</h1>
+        <p class="mt-2 max-w-xl text-sm text-indigo-100">
+          Bienvenue, <strong class="text-white">{{ request.user.username }}</strong>. Suivez les ventes, le stock
+          et les casiers en temps réel depuis un seul écran.
+        </p>
+      </div>
+      {% if is_caissier or is_gerant %}
+      <div class="flex flex-wrap gap-2">
+        <a href="{% url 'gestion_depot:creer_bon_vente' %}" class="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-semibold text-brand-700 shadow-sm ring-1 ring-white/40 transition hover:bg-indigo-50">
+          <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+          Créer une vente
+        </a>
+        <a href="{% url 'gestion_depot:liste_produits' %}" class="inline-flex items-center gap-2 rounded-xl bg-white/10 px-4 py-2.5 text-sm font-semibold text-white ring-1 ring-white/30 transition hover:bg-white/20">
+          Voir les produits
+        </a>
+      </div>
+      {% endif %}
     </div>
-  </div>
+    <svg class="pointer-events-none absolute -right-10 -top-16 h-72 w-72 text-white/10" viewBox="0 0 200 200" fill="currentColor" aria-hidden="true">
+      <circle cx="100" cy="100" r="80"/><circle cx="150" cy="45" r="30" opacity="0.5"/>
+    </svg>
+  </section>
+
+  {% if peut_voir_ventes %}
+  <section>
+    <div class="mb-3 flex items-center gap-3">
+      <h2 class="section-heading">Performance commerciale</h2>
+      <span class="h-px flex-1 bg-gray-200 dark:bg-gray-700"></span>
+    </div>
+    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div class="kpi-card">
+        <div class="flex items-start justify-between gap-3">
+          <div>
+            <p class="kpi-label">Chiffre d'affaires · 7 jours</p>
+            <p class="kpi-value">{{ ca_7j|floatformat:0 }} <span class="text-sm font-medium text-gray-400">FCFA</span></p>
+            <p class="kpi-hint">Ventes validées sur la période</p>
+          </div>
+          <span class="kpi-icon bg-brand-50 text-brand-600 dark:bg-brand-900/40 dark:text-brand-300">
+            <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+          </span>
+        </div>
+      </div>
+      <div class="kpi-card">
+        <div class="flex items-start justify-between gap-3">
+          <div>
+            <p class="kpi-label">Chiffre d'affaires · 30 jours</p>
+            <p class="kpi-value">{{ ca_30j|floatformat:0 }} <span class="text-sm font-medium text-gray-400">FCFA</span></p>
+            <p class="kpi-hint">Tendance sur un mois glissant</p>
+          </div>
+          <span class="kpi-icon bg-cyan-50 text-cyan-600 dark:bg-cyan-900/40 dark:text-cyan-300">
+            <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"/></svg>
+          </span>
+        </div>
+      </div>
+      <div class="kpi-card">
+        <div class="flex items-start justify-between gap-3">
+          <div>
+            <p class="kpi-label">Ventes validées · 7 jours</p>
+            <p class="kpi-value">{{ nombre_ventes_7j }}</p>
+            <p class="kpi-hint">Tickets enregistrés</p>
+          </div>
+          <span class="kpi-icon bg-emerald-50 text-emerald-600 dark:bg-emerald-900/40 dark:text-emerald-300">
+            <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/></svg>
+          </span>
+        </div>
+      </div>
+      <div class="kpi-card">
+        <div class="flex items-start justify-between gap-3">
+          <div>
+            <p class="kpi-label">Panier moyen · 7 jours</p>
+            <p class="kpi-value">{{ ticket_moyen|floatformat:0 }} <span class="text-sm font-medium text-gray-400">FCFA</span></p>
+            <p class="kpi-hint">CA / nombre de ventes</p>
+          </div>
+          <span class="kpi-icon bg-amber-50 text-amber-600 dark:bg-amber-900/40 dark:text-amber-300">
+            <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z"/></svg>
+          </span>
+        </div>
+      </div>
+    </div>
+  </section>
   {% endif %}
 
-  <div class="card mb-4">
-    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-4">
-      <h3 class="text-xl font-semibold">Tableau de bord</h3>
-      <span class="badge bg-brand-600 text-white">Bienvenue, {{ request.user.username }}</span>
+  <section>
+    <div class="mb-3 flex items-center gap-3">
+      <h2 class="section-heading">État du dépôt</h2>
+      <span class="h-px flex-1 bg-gray-200 dark:bg-gray-700"></span>
     </div>
-
-    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-      <!-- Statistiques rapides -->
-      <div class="card bg-green-600 text-white p-5">
-        <h5 class="font-semibold flex items-center gap-2">Produits</h5>
-        <h2 class="text-3xl font-bold my-1">{{ produits_disponibles|length }}</h2>
-        <small>disponibles</small>
+    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div class="kpi-card">
+        <div class="flex items-start justify-between gap-3">
+          <div>
+            <p class="kpi-label">Produits disponibles</p>
+            <p class="kpi-value">{{ produits_disponibles|length }}</p>
+            <p class="kpi-hint">Références en stock positif</p>
+          </div>
+          <span class="kpi-icon bg-green-50 text-green-600 dark:bg-green-900/40 dark:text-green-300">
+            <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>
+          </span>
+        </div>
       </div>
-      <div class="card bg-sky-600 text-white p-5">
-        <h5 class="font-semibold flex items-center gap-2">Ventes</h5>
-        <h2 class="text-3xl font-bold my-1">{{ ventes_recentes|length }}</h2>
-        <small>dernières</small>
+      <div class="kpi-card">
+        <div class="flex items-start justify-between gap-3">
+          <div>
+            <p class="kpi-label">Alertes stock</p>
+            <p class="kpi-value">{{ produits_en_alerte|length|default_if_none:"—" }}</p>
+            <p class="kpi-hint">Produits sous le seuil d'alerte</p>
+          </div>
+          <span class="kpi-icon bg-yellow-50 text-yellow-600 dark:bg-yellow-900/40 dark:text-yellow-300">
+            <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
+          </span>
+        </div>
       </div>
-      <div class="card bg-yellow-500 text-white p-5">
-        <h5 class="font-semibold flex items-center gap-2">Alertes</h5>
-        <h2 class="text-3xl font-bold my-1">{{ produits_en_alerte|length }}</h2>
-        <small>produits en stock bas</small>
+      <div class="kpi-card">
+        <div class="flex items-start justify-between gap-3">
+          <div>
+            <p class="kpi-label">Valeur du stock</p>
+            <p class="kpi-value">{{ valeur_stock|floatformat:0 }} <span class="text-sm font-medium text-gray-400">FCFA</span></p>
+            <p class="kpi-hint">Au prix d'achat connu</p>
+          </div>
+          <span class="kpi-icon bg-violet-50 text-violet-600 dark:bg-violet-900/40 dark:text-violet-300">
+            <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
+          </span>
+        </div>
       </div>
       {% if casiers_en_retard is not None %}
-      <a href="{% url 'gestion_depot:liste_casiers_emportes' %}?statut=en_retard" class="card bg-red-600 text-white p-5 hover:opacity-90">
-        <h5 class="font-semibold flex items-center gap-2">Casiers en retard</h5>
-        <h2 class="text-3xl font-bold my-1">{{ casiers_en_retard }}</h2>
-        <small>à rendre / sanction</small>
+      <a href="{% url 'gestion_depot:liste_casiers_emportes' %}?statut=en_retard" class="kpi-card group">
+        <div class="flex items-start justify-between gap-3">
+          <div>
+            <p class="kpi-label">Casiers en retard</p>
+            <p class="kpi-value">{{ casiers_en_retard }}</p>
+            <p class="kpi-hint">À rendre / sanction</p>
+          </div>
+          <span class="kpi-icon bg-red-50 text-red-600 transition group-hover:bg-red-100 dark:bg-red-900/40 dark:text-red-300">
+            <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+          </span>
+        </div>
       </a>
       {% endif %}
-      {% comment %} <div class="card bg-red-600 text-white p-5">
-        <h5 class="font-semibold flex items-center gap-2">Utilisateur</h5>
-        <h2 class="text-3xl font-bold my-1 truncate">{{ request.user.username }}</h2>
-        <small class="truncate block">{{ request.user.email }}</small>
-      </div> {% endcomment %}
     </div>
+  </section>
 
-    <!-- Produits disponibles -->
-    <div class="mt-6">
-      <div class="card p-0 overflow-x-auto">
-        <div class="px-5 py-3 border-b border-gray-200 dark:border-gray-700">
-          <h5 class="font-semibold">Produits disponibles</h5>
-        </div>
-        <table class="table">
-          <thead>
-            <tr>
-              <th>Produit disponible</th>
-              <th>Quantité</th>
-            </tr>
-          </thead>
-          <tbody>
-            {% for produit in produits_disponibles %}
-              <tr>
-                <td>{{ produit.nom }}</td>
-                <td><span class="badge badge-info">{{ produit.stock_actuel|floatformat:0 }}</span></td>
-              </tr>
-            {% empty %}
-              <tr>
-                <td colspan="2" class="text-center py-6">Aucun produit disponible.</td>
-              </tr>
-            {% endfor %}
-          </tbody>
-        </table>
-      </div>
+  {% if peut_voir_ventes %}
+  <section>
+    <div class="mb-3 flex items-center gap-3">
+      <h2 class="section-heading">Analyses et tendances</h2>
+      <span class="h-px flex-1 bg-gray-200 dark:bg-gray-700"></span>
     </div>
-
-    <!-- Dernières ventes (si gérant) -->
-    {% if is_gerant %}
-      <div class="mt-6">
-        <div class="card p-0 overflow-x-auto">
-          <div class="px-5 py-3 border-b border-gray-200 dark:border-gray-700">
-            <h5 class="font-semibold">Dernières ventes</h5>
+    <div class="grid grid-cols-1 gap-5 lg:grid-cols-2">
+      <article class="chart-card lg:col-span-2">
+        <div class="mb-4 flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h3 class="chart-title">Évolution du chiffre d'affaires</h3>
+            <p class="chart-subtitle">Ventes validées, montants en FCFA</p>
           </div>
-          <table class="table">
-            <thead>
-              <tr>
-                <th>Référence</th>
-                <th>Date</th>
-                <th>Client</th>
-                <th>Total</th>
-              </tr>
-            </thead>
-            <tbody>
-              {% for vente in ventes_recentes %}
-                <tr>
-                  <td>{{ vente.reference }}</td>
-                  <td>{{ vente.date_vente|date:"d/m/Y H:i" }}</td>
-                  <td>{{ vente.client.nom|default:"-" }}</td>
-                  <td>{{ vente.total }} FCFA</td>
-                </tr>
-              {% empty %}
-                <tr>
-                  <td colspan="4" class="text-center py-6">Aucune vente récente.</td>
-                </tr>
-              {% endfor %}
-            </tbody>
-          </table>
+          <span class="chart-badge">7 derniers jours</span>
+        </div>
+        <div class="chart-wrap h-72">
+          <canvas id="ventesJourChart"></canvas>
+          <p class="chart-empty hidden" id="empty-ventes-jour">Aucune vente validée sur les 7 derniers jours.</p>
+        </div>
+      </article>
+
+      <article class="chart-card">
+        <div class="mb-4 flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h3 class="chart-title">Ventes par catégorie</h3>
+            <p class="chart-subtitle">Répartition du chiffre d'affaires</p>
+          </div>
+          <span class="chart-badge">30 jours</span>
+        </div>
+        <div class="chart-wrap">
+          <canvas id="ventesCategoriesChart"></canvas>
+          <p class="chart-empty hidden" id="empty-ventes-categories">Aucune vente sur les 30 derniers jours.</p>
+        </div>
+      </article>
+
+      <article class="chart-card">
+        <div class="mb-4 flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h3 class="chart-title">Produits les plus vendus</h3>
+            <p class="chart-subtitle">Classement par montant généré</p>
+          </div>
+          <span class="chart-badge">Top 5 · 30 jours</span>
+        </div>
+        <div class="chart-wrap">
+          <canvas id="topProduitsChart"></canvas>
+          <p class="chart-empty hidden" id="empty-top-produits">Aucune vente sur les 30 derniers jours.</p>
+        </div>
+      </article>
+    </div>
+  </section>
+  {% endif %}
+
+  <section>
+    <div class="mb-3 flex items-center gap-3">
+      <h2 class="section-heading">Répartition des stocks</h2>
+      <span class="h-px flex-1 bg-gray-200 dark:bg-gray-700"></span>
+    </div>
+    <div class="chart-card grid grid-cols-1 gap-6 lg:grid-cols-2 lg:items-center">
+      <div>
+        <h3 class="chart-title">Stock par catégorie</h3>
+        <p class="chart-subtitle">Nombre de casiers disponibles</p>
+        <div class="chart-wrap mt-4">
+          <canvas id="stockCategoriesChart"></canvas>
+          <p class="chart-empty hidden" id="empty-stock-categories">Aucun stock disponible pour le moment.</p>
         </div>
       </div>
+      <div id="stock-legend" class="space-y-3"></div>
+    </div>
+  </section>
+
+  <div class="grid grid-cols-1 gap-5 xl:grid-cols-2">
+    <div class="card p-0 overflow-x-auto">
+      <div class="flex items-center justify-between gap-3 border-b border-gray-200 px-5 py-3 dark:border-gray-700">
+        <h5 class="font-semibold">Produits disponibles</h5>
+        <span class="badge badge-success">{{ produits_disponibles|length }} référence(s)</span>
+      </div>
+      <table class="table">
+        <thead>
+          <tr>
+            <th>Produit disponible</th>
+            <th>Quantité</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for produit in produits_disponibles %}
+            <tr>
+              <td>{{ produit.nom }}</td>
+              <td><span class="badge badge-info">{{ produit.stock_actuel|floatformat:0 }}</span></td>
+            </tr>
+          {% empty %}
+            <tr>
+              <td colspan="2" class="text-center py-6">Aucun produit disponible.</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    {% if is_gerant %}
+    <div class="card p-0 overflow-x-auto">
+      <div class="flex items-center justify-between gap-3 border-b border-gray-200 px-5 py-3 dark:border-gray-700">
+        <h5 class="font-semibold">Dernières ventes</h5>
+        <span class="badge badge-info">10 maximum</span>
+      </div>
+      <table class="table">
+        <thead>
+          <tr>
+            <th>Référence</th>
+            <th>Date</th>
+            <th>Client</th>
+            <th>Total</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for vente in ventes_recentes %}
+            <tr>
+              <td>{{ vente.reference }}</td>
+              <td>{{ vente.date_vente|date:"d/m/Y H:i" }}</td>
+              <td>{{ vente.client.nom|default:"-" }}</td>
+              <td>{{ vente.total }} FCFA</td>
+            </tr>
+          {% empty %}
+            <tr>
+              <td colspan="4" class="text-center py-6">Aucune vente récente.</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
     {% endif %}
   </div>
+</div>
+
+{{ ventes_par_jour|json_script:"chart-ventes-jour" }}
+{{ ventes_par_categorie|json_script:"chart-ventes-categories" }}
+{{ top_produits|json_script:"chart-top-produits" }}
+{{ stock_par_categorie|json_script:"chart-stock-categories" }}
+
+<script src="{% static 'js/chart.umd.min.js' %}"></script>
+<script>
+  (function () {
+    if (typeof Chart === 'undefined') return;
+
+    const lire = function (id) {
+      const element = document.getElementById(id);
+      return element ? JSON.parse(element.textContent) : { labels: [], data: [] };
+    };
+    const donneesVentesJour = lire('chart-ventes-jour');
+    const donneesVentesCategories = lire('chart-ventes-categories');
+    const donneesTopProduits = lire('chart-top-produits');
+    const donneesStockCategories = lire('chart-stock-categories');
+    const couleurs = ['#4f46e5', '#06b6d4', '#f59e0b', '#10b981', '#ef4444', '#8b5cf6', '#0ea5e9'];
+    const sombre = document.documentElement.classList.contains('dark');
+    const texte = sombre ? '#cbd5e1' : '#64748b';
+    const grille = sombre ? 'rgba(148, 163, 184, 0.16)' : 'rgba(15, 23, 42, 0.07)';
+
+    const argent = function (valeur) {
+      return Number(valeur || 0).toLocaleString('fr-FR', { maximumFractionDigits: 0 }) + ' FCFA';
+    };
+    const argentCourt = function (valeur) {
+      const nombre = Number(valeur || 0);
+      if (nombre >= 1000000) return (nombre / 1000000).toLocaleString('fr-FR', { maximumFractionDigits: 1 }) + ' M';
+      if (nombre >= 1000) return (nombre / 1000).toLocaleString('fr-FR', { maximumFractionDigits: 0 }) + ' k';
+      return Math.round(nombre).toLocaleString('fr-FR');
+    };
+    const aDesDonnees = function (donnees) {
+      return Array.isArray(donnees.data) && donnees.data.some(function (valeur) { return Number(valeur) > 0; });
+    };
+    const viderEtiquette = function (id, visible) {
+      const element = document.getElementById(id);
+      if (element) element.classList.toggle('hidden', !visible);
+    };
+
+    Chart.defaults.font.family = "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif";
+    Chart.defaults.color = texte;
+
+    const texteCentral = {
+      id: 'texteCentral',
+      afterDraw: function (chart, args, options) {
+        const aire = chart.chartArea;
+        const points = chart.getDatasetMeta(0).data;
+        if (!aire || !points.length) return;
+        const ctx = chart.ctx;
+        const x = (aire.left + aire.right) / 2;
+        const y = (aire.top + aire.bottom) / 2;
+        ctx.save();
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = sombre ? '#f8fafc' : '#0f172a';
+        ctx.font = '700 17px system-ui, sans-serif';
+        ctx.fillText(options.valeur, x, y - 8);
+        ctx.fillStyle = texte;
+        ctx.font = '500 11px system-ui, sans-serif';
+        ctx.fillText(options.libelle, x, y + 12);
+        ctx.restore();
+      }
+    };
+
+    const optionsBase = {
+      responsive: true,
+      maintainAspectRatio: false,
+      animation: { duration: 700, easing: 'easeOutQuart' },
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          backgroundColor: '#0f172a',
+          titleColor: '#f8fafc',
+          bodyColor: '#e2e8f0',
+          padding: 12,
+          cornerRadius: 10,
+          displayColors: false
+        }
+      }
+    };
+
+    const canvasExiste = function (id) { return !!document.getElementById(id); };
+
+    if (canvasExiste('ventesJourChart')) {
+      const vide = !aDesDonnees(donneesVentesJour);
+      viderEtiquette('empty-ventes-jour', vide);
+      if (!vide) {
+        const ctx = document.getElementById('ventesJourChart').getContext('2d');
+        const degrade = ctx.createLinearGradient(0, 0, 0, 280);
+        degrade.addColorStop(0, 'rgba(79, 70, 229, 0.30)');
+        degrade.addColorStop(1, 'rgba(79, 70, 229, 0.01)');
+        new Chart(ctx, {
+          type: 'line',
+          data: {
+            labels: donneesVentesJour.labels,
+            datasets: [{
+              label: "Chiffre d'affaires",
+              data: donneesVentesJour.data,
+              borderColor: '#4f46e5',
+              backgroundColor: degrade,
+              borderWidth: 2.5,
+              fill: true,
+              tension: 0.4,
+              pointRadius: 0,
+              pointHoverRadius: 5,
+              pointHoverBackgroundColor: '#ffffff',
+              pointHoverBorderColor: '#4f46e5',
+              pointHoverBorderWidth: 2
+            }]
+          },
+          options: Object.assign({}, optionsBase, {
+            interaction: { mode: 'index', intersect: false },
+            scales: {
+              x: { grid: { display: false }, border: { display: false }, ticks: { color: texte } },
+              y: {
+                beginAtZero: true,
+                grid: { color: grille, drawTicks: false },
+                border: { display: false },
+                ticks: { color: texte, padding: 8, callback: function (valeur) { return argentCourt(valeur); } }
+              }
+            },
+            plugins: Object.assign({}, optionsBase.plugins, {
+              tooltip: Object.assign({}, optionsBase.plugins.tooltip, {
+                callbacks: { label: function (contexte) { return argent(contexte.parsed.y); } }
+              })
+            })
+          })
+        });
+      }
+    }
+
+    const configCamembert = function (donnees, idCanvas, idVide, titreCentral, formateur) {
+      if (!canvasExiste(idCanvas)) return;
+      const vide = !aDesDonnees(donnees);
+      viderEtiquette(idVide, vide);
+      if (vide) return;
+      const total = donnees.data.reduce(function (somme, valeur) { return somme + Number(valeur || 0); }, 0);
+      new Chart(document.getElementById(idCanvas).getContext('2d'), {
+        type: 'doughnut',
+        data: {
+          labels: donnees.labels,
+          datasets: [{
+            data: donnees.data,
+            backgroundColor: donnees.labels.map(function (_, index) { return couleurs[index % couleurs.length]; }),
+            borderWidth: 0,
+            hoverOffset: 8,
+            spacing: 2,
+            borderRadius: 6
+          }]
+        },
+        plugins: [texteCentral],
+        options: Object.assign({}, optionsBase, {
+          cutout: '72%',
+          layout: { padding: 6 },
+          plugins: Object.assign({}, optionsBase.plugins, {
+            legend: {
+              display: true,
+              position: 'bottom',
+              labels: { color: texte, usePointStyle: true, pointStyle: 'circle', boxWidth: 8, padding: 14 }
+            },
+            tooltip: Object.assign({}, optionsBase.plugins.tooltip, {
+              callbacks: {
+                label: function (contexte) {
+                  const part = total ? Math.round((Number(contexte.parsed) / total) * 100) : 0;
+                  return contexte.label + ' : ' + formateur(contexte.parsed) + ' (' + part + ' %)';
+                }
+              }
+            }),
+            texteCentral: {
+              valeur: formateur(total),
+              libelle: titreCentral
+            }
+          })
+        })
+      });
+    };
+
+    configCamembert(donneesVentesCategories, 'ventesCategoriesChart', 'empty-ventes-categories', 'Total 30 j', argent);
+    configCamembert(donneesStockCategories, 'stockCategoriesChart', 'empty-stock-categories', 'Casiers', function (valeur) {
+      return Number(valeur || 0).toLocaleString('fr-FR', { maximumFractionDigits: 0 }) + ' cas.';
+    });
+
+    if (canvasExiste('topProduitsChart')) {
+      const vide = !aDesDonnees(donneesTopProduits);
+      viderEtiquette('empty-top-produits', vide);
+      if (!vide) {
+        new Chart(document.getElementById('topProduitsChart').getContext('2d'), {
+          type: 'bar',
+          data: {
+            labels: donneesTopProduits.labels,
+            datasets: [{
+              label: "Chiffre d'affaires",
+              data: donneesTopProduits.data,
+              backgroundColor: '#0ea5e9',
+              borderRadius: 7,
+              barThickness: 20,
+              borderSkipped: false
+            }]
+          },
+          options: Object.assign({}, optionsBase, {
+            indexAxis: 'y',
+            scales: {
+              x: {
+                beginAtZero: true,
+                grid: { color: grille, drawTicks: false },
+                border: { display: false },
+                ticks: { color: texte, padding: 8, callback: function (valeur) { return argentCourt(valeur); } }
+              },
+              y: { grid: { display: false }, border: { display: false }, ticks: { color: texte } }
+            },
+            plugins: Object.assign({}, optionsBase.plugins, {
+              tooltip: Object.assign({}, optionsBase.plugins.tooltip, {
+                callbacks: { label: function (contexte) { return argent(contexte.parsed.x); } }
+              })
+            })
+          })
+        });
+      }
+    }
+
+    const legende = document.getElementById('stock-legend');
+    if (legende) {
+      const totalStock = donneesStockCategories.data.reduce(function (somme, valeur) { return somme + Number(valeur || 0); }, 0);
+      if (!totalStock) {
+        legende.textContent = 'Aucun stock disponible.';
+      } else {
+        legende.innerHTML = '';
+        donneesStockCategories.labels.forEach(function (libelle, index) {
+          const quantite = Number(donneesStockCategories.data[index] || 0);
+          const pourcentage = Math.round((quantite / totalStock) * 100);
+          const ligne = document.createElement('div');
+          const enTete = document.createElement('div');
+          enTete.className = 'mb-1 flex items-center justify-between gap-3 text-sm';
+          const nom = document.createElement('span');
+          nom.className = 'inline-flex items-center gap-2 font-medium text-gray-700 dark:text-gray-200';
+          const point = document.createElement('span');
+          point.className = 'h-2.5 w-2.5 rounded-full';
+          point.style.backgroundColor = couleurs[index % couleurs.length];
+          nom.appendChild(point);
+          nom.appendChild(document.createTextNode(libelle));
+          const valeur = document.createElement('span');
+          valeur.className = 'text-xs text-gray-500 dark:text-gray-400';
+          valeur.textContent = quantite.toLocaleString('fr-FR', { maximumFractionDigits: 0 }) + ' cas. · ' + pourcentage + ' %';
+          enTete.appendChild(nom);
+          enTete.appendChild(valeur);
+          const piste = document.createElement('div');
+          piste.className = 'h-2 w-full overflow-hidden rounded-full bg-gray-100 dark:bg-gray-700';
+          const remplissage = document.createElement('div');
+          remplissage.className = 'h-full rounded-full transition-all duration-500';
+          remplissage.style.width = pourcentage + '%';
+          remplissage.style.backgroundColor = couleurs[index % couleurs.length];
+          piste.appendChild(remplissage);
+          ligne.appendChild(enTete);
+          ligne.appendChild(piste);
+          legende.appendChild(ligne);
+        });
+      }
+    }
+  })();
+</script>
 {% endblock %}

@@ -1,4 +1,5 @@
 import re
+from decimal import Decimal
 
 from django import forms
 from django.contrib.auth.forms import UserCreationForm, AuthenticationForm
@@ -200,6 +201,10 @@ class ProduitForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         self.helper = FormHelper()
         self.helper.form_tag = False
+        self.fields['mode_prix_vente'].required = False
+        self.fields['pourcentage_prix_vente'].required = False
+        self.fields['prix_vente_casier'].required = False
+        self.fields['prix_vente_casier'].label = 'Prix de vente (FCFA par casier)'
 
     def clean(self):
         cleaned_data = super().clean()
@@ -208,9 +213,30 @@ class ProduitForm(forms.ModelForm):
         if not cleaned_data.get('nom'):
             self.add_error('nom', 'Le nom du produit est obligatoire.')
 
+        mode = cleaned_data.get('mode_prix_vente') or 'pourcentage'
+        cleaned_data['mode_prix_vente'] = mode
         pourcentage = cleaned_data.get('pourcentage_prix_vente')
-        if pourcentage is not None and pourcentage < 0:
-            self.add_error('pourcentage_prix_vente', 'Le pourcentage doit être positif ou nul.')
+        if mode == 'pourcentage':
+            if pourcentage is None:
+                self.add_error('pourcentage_prix_vente', 'Le pourcentage est obligatoire en mode pourcentage.')
+            elif pourcentage < 0:
+                self.add_error('pourcentage_prix_vente', 'Le pourcentage doit être positif ou nul.')
+            cleaned_data['pourcentage_prix_vente'] = pourcentage or Decimal('0')
+            cleaned_data['prix_vente_casier'] = self.instance.prix_vente_casier
+        else:
+            prix_vente = cleaned_data.get('prix_vente_casier')
+            if prix_vente is None or prix_vente <= 0:
+                self.add_error('prix_vente_casier', 'Saisissez un prix de vente supérieur à zéro en mode direct.')
+            else:
+                prix_achat = self.instance.prix_achat_casier or Decimal('0')
+                if prix_vente < prix_achat:
+                    self.add_error(
+                        'prix_vente_casier',
+                        f"Le prix de vente ne peut pas être inférieur au prix d'achat ({prix_achat} FCFA).",
+                    )
+            cleaned_data['pourcentage_prix_vente'] = (
+                pourcentage if pourcentage is not None else self.instance.pourcentage_prix_vente
+            )
 
         seuil = cleaned_data.get('seuil_alerte')
         if seuil is not None and seuil < 0:
@@ -239,10 +265,15 @@ class ProduitForm(forms.ModelForm):
 
     class Meta:
         model = Produit
-        fields = ['nom', 'categorie', 'casier_contenu', 'pourcentage_prix_vente', 'seuil_alerte']
+        fields = [
+            'nom', 'categorie', 'casier_contenu', 'mode_prix_vente',
+            'pourcentage_prix_vente', 'prix_vente_casier', 'seuil_alerte',
+        ]
         widgets = {
             'nom': forms.TextInput(attrs={'placeholder': "Nom du produit"}),
+            'mode_prix_vente': forms.Select(),
             'pourcentage_prix_vente': forms.NumberInput(attrs={'step': '0.01', 'min': '0'}),
+            'prix_vente_casier': forms.NumberInput(attrs={'step': '0.01', 'min': '0', 'placeholder': '0.00'}),
             'seuil_alerte': forms.NumberInput(attrs={'min': '0'}),
         }
 

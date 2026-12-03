@@ -39,6 +39,48 @@
   .card-title {
     @apply text-lg font-semibold mb-4;
   }
+  .hero-panel {
+    @apply relative overflow-hidden rounded-2xl bg-gradient-to-br from-brand-700 via-brand-600 to-indigo-600 p-6 shadow-lg md:p-8;
+  }
+  .section-eyebrow {
+    @apply text-[11px] font-semibold uppercase tracking-[0.2em] text-indigo-100;
+  }
+  .section-heading {
+    @apply text-xs font-bold uppercase tracking-[0.16em] text-gray-500 dark:text-gray-400;
+  }
+  .kpi-card {
+    @apply relative overflow-hidden rounded-2xl border border-gray-100 bg-white p-5 shadow-sm transition duration-200 hover:-translate-y-0.5 hover:shadow-md dark:border-gray-700 dark:bg-gray-800;
+  }
+  .kpi-icon {
+    @apply flex h-11 w-11 shrink-0 items-center justify-center rounded-xl;
+  }
+  .kpi-label {
+    @apply text-[11px] font-semibold uppercase tracking-[0.12em] text-gray-500 dark:text-gray-400;
+  }
+  .kpi-value {
+    @apply mt-3 text-2xl font-bold tracking-tight text-gray-900 dark:text-white;
+  }
+  .kpi-hint {
+    @apply mt-1 text-xs text-gray-500 dark:text-gray-400;
+  }
+  .chart-card {
+    @apply rounded-2xl border border-gray-100 bg-white p-5 shadow-sm dark:border-gray-700 dark:bg-gray-800;
+  }
+  .chart-title {
+    @apply text-base font-semibold text-gray-900 dark:text-white;
+  }
+  .chart-subtitle {
+    @apply mt-0.5 text-xs text-gray-500 dark:text-gray-400;
+  }
+  .chart-badge {
+    @apply rounded-full bg-brand-50 px-2.5 py-1 text-[11px] font-semibold text-brand-700 dark:bg-brand-900/40 dark:text-brand-200;
+  }
+  .chart-wrap {
+    @apply relative h-64 w-full;
+  }
+  .chart-empty {
+    @apply absolute inset-0 flex items-center justify-center text-center text-sm text-gray-400 dark:text-gray-500;
+  }
   .badge {
     @apply inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium;
   }

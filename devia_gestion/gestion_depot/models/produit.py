@@ -40,6 +40,11 @@ def capacite_cl(nom):
 
 
 class Produit(models.Model):
+    MODE_PRIX_CHOICES = [
+        ('pourcentage', 'Pourcentage'),
+        ('direct', 'Prix direct'),
+    ]
+
     CATEGORIE_CHOICES = [
         ('boisson', 'Boisson Gazeuse'),
         ('biere', 'Bière'),
@@ -68,6 +73,10 @@ class Produit(models.Model):
     categorie = models.CharField(max_length=20, choices=CATEGORIE_CHOICES)
     casier_contenu = models.IntegerField(choices=CASIER_CHOICES)
     modele = models.CharField(max_length=10, choices=MODELE_CHOICES, default='GM12')
+    mode_prix_vente = models.CharField(
+        max_length=20, choices=MODE_PRIX_CHOICES, default='pourcentage',
+        help_text="Choisir entre un pourcentage appliqué au prix d'achat et un prix de vente saisi directement.",
+    )
     pourcentage_prix_vente = models.DecimalField(
         max_digits=5, decimal_places=2, default=Decimal('25.00'),
         validators=[MinValueValidator(0)],
@@ -80,6 +89,13 @@ class Produit(models.Model):
     def save(self, *args, **kwargs):
         self.modele = self.get_modele()
         super().save(*args, **kwargs)
+
+    def prix_vente_calcule(self, prix_achat):
+        """Prix de vente à appliquer à une livraison selon le mode choisi sur le produit."""
+        if self.mode_prix_vente == 'direct' and self.prix_vente_casier:
+            return self.prix_vente_casier.quantize(Decimal('0.01'))
+        pourcentage = self.pourcentage_prix_vente or Decimal('0')
+        return (prix_achat * (Decimal('1') + pourcentage / Decimal('100'))).quantize(Decimal('0.01'))
 
     def get_modele(self):
         """Emballage pour l'eau et la boisson gazeuse, pas de casier pour les canettes,

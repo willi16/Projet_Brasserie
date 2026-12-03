@@ -2,6 +2,7 @@
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib import messages
 from django.views.decorators.http import require_POST
+from django.db import transaction
 from django.db.models import ProtectedError, Func, Sum, Case, When, F, DecimalField
 from django.forms import modelformset_factory
 from gestion_depot.models import Produit
@@ -79,9 +80,10 @@ def produits_multi_create(request, nb_forms):
     if request.method == 'POST':
         formset = ProduitFormSet(request.POST, queryset=Produit.objects.none())
         if formset.is_valid():
-            produits = formset.save(commit=False)
-            for produit in produits:
-                produit.save()
+            with transaction.atomic():
+                produits = formset.save(commit=False)
+                for produit in produits:
+                    produit.save()
             UserActionLog.log_action(
                 request.user, 'création_multiple_produits', module='produits',
                 details=f"Ajout de {len(produits)} produit(s)", request=request,

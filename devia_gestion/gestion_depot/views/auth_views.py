@@ -45,6 +45,14 @@ def manage_users(request):
     if request.method == 'POST':
         user_id = request.POST.get('user_id')
         action = request.POST.get('action')
+        try:
+            user_id = int(user_id)
+        except (TypeError, ValueError):
+            messages.error(request, "Identifiant utilisateur invalide.")
+            return redirect('gestion_depot:manage_users')
+        if action not in {'activate', 'deactivate'}:
+            messages.error(request, "Action inconnue.")
+            return redirect('gestion_depot:manage_users')
         user = get_object_or_404(User, id=user_id)
 
         # Seul un superutilisateur peut modifier un autre superutilisateur

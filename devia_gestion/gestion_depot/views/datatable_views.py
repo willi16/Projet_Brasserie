@@ -124,12 +124,13 @@ def dt_livraisons(request):
     )
 
 
-@login_required
+@group_required('Caissier', 'Gérant', 'Admin')
 def dt_bons_vente(request):
     user = request.user
-    is_caissier = user.groups.filter(name='Caissier').exists()
+    est_privilegie = user.is_superuser or user.groups.filter(name__in=['Gérant', 'Admin']).exists()
+    is_caissier = user.groups.filter(name='Caissier').exists() and not est_privilegie
     qs = BonVente.objects.select_related('client', 'vendeur')
-    if is_caissier and not (user.is_superuser or user.groups.filter(name__in=['Gérant', 'Admin']).exists()):
+    if is_caissier:
         qs = qs.filter(vendeur=user)
     qs = qs.annotate(
         montant_total=Sum(
@@ -284,8 +285,8 @@ def dt_logs(request):
     return dt_json(
         request, qs,
         columns=[
-            'timestamp', 'performed_by_nom', 'action',
-            'target_user_nom', 'module', 'details',
+            'timestamp', 'performed_by_nom', 'module',
+            'action', 'target_user_nom', 'details',
         ],
         searchable=['performed_by__username', 'target_user__username', 'action', 'module', 'details'],
         search_map={

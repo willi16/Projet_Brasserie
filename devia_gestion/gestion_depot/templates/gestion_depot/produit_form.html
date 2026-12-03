@@ -18,10 +18,11 @@
         affichent un <strong>emballage</strong> (avec le contenu correspondant) ; les <strong>canettes</strong> n'ont pas de casier.
       </p>
       <p class="text-xs text-gray-500 dark:text-gray-400 mt-2">
-        Le <strong>pourcentage de prix de vente</strong> sert à calculer le prix de vente à partir du
-        <strong>prix d'achat</strong> renseigné à la livraison : prix de vente = prix d'achat × (1 + pourcentage / 100).
-        Les champs <strong>prix d'achat</strong> et <strong>prix de vente</strong> sont renseignés automatiquement
-        lors de la première livraison du produit.
+        Deux modes de <strong>prix de vente</strong> sont disponibles : <strong>pourcentage</strong> (par défaut),
+        le prix de vente est calculé à la livraison : prix d'achat × (1 + pourcentage / 100) ; ou
+        <strong>prix direct</strong>, vous saisissez le prix souhaité en FCFA par casier et il est conservé
+        lors des livraisons, même si le prix d'achat change. Vous pouvez aussi saisir un prix de vente
+        directement sur chaque ligne de livraison pour ajuster le prix en un geste.
       </p>
       <div class="flex gap-2 mt-4 justify-center">
         <a href="{% url 'gestion_depot:liste_produits' %}" class="btn btn-secondary">Annuler</a>
@@ -83,6 +84,19 @@
     catSelect.addEventListener('change', updateCasierOptions);
     if (nomInput) nomInput.addEventListener('input', updateCasierOptions);
     updateCasierOptions();
+
+    const modeSelect = document.getElementById('id_mode_prix_vente');
+    const pourcentageWrap = document.getElementById('div_id_pourcentage_prix_vente');
+    const prixVenteWrap = document.getElementById('div_id_prix_vente_casier');
+    function basculerModePrix() {
+      const direct = modeSelect && modeSelect.value === 'direct';
+      if (pourcentageWrap) pourcentageWrap.classList.toggle('hidden', !!direct);
+      if (prixVenteWrap) prixVenteWrap.classList.toggle('hidden', !direct);
+    }
+    if (modeSelect) {
+      modeSelect.addEventListener('change', basculerModePrix);
+      basculerModePrix();
+    }
   });
 </script>
 {% endblock %}

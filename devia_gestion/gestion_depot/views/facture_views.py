@@ -1,7 +1,9 @@
 import os
+import re
 import tempfile
 import shutil
 import subprocess
+import logging
 from decimal import Decimal
 from pathlib import Path
 from django.shortcuts import get_object_or_404, render
@@ -11,6 +13,8 @@ from django.http import HttpResponse, HttpResponseForbidden
 from django.conf import settings
 from gestion_depot.models import BonVente, ParametresEntreprise
 from jinja2 import Environment, FileSystemLoader
+
+logger = logging.getLogger(__name__)
 
 
 def user_can_view_facture(user, bon):
@@ -24,30 +28,30 @@ def user_can_view_facture(user, bon):
     return False
 
 
+LATEX_ESCAPES = {
+    '\\': r'\textbackslash{}',
+    '&': r'\&',
+    '%': r'\%',
+    '$': r'\$',
+    '#': r'\#',
+    '_': r'\_',
+    '{': r'\{',
+    '}': r'\}',
+    '~': r'\textasciitilde{}',
+    '^': r'\textasciicircum{}',
+}
+LATEX_ESCAPE_RE = re.compile('|'.join(re.escape(char) for char in LATEX_ESCAPES))
+
+
 def latex_escape(text):
     """Échappe les caractères spéciaux LaTeX pour éviter les injections/cassures."""
     if text is None:
         return ""
-    text = str(text)
-    replacements = {
-        '\\': r'\textbackslash{}',
-        '&': r'\&',
-        '%': r'\%',
-        '$': r'\$',
-        '#': r'\#',
-        '_': r'\_',
-        '{': r'\{',
-        '}': r'\}',
-        '~': r'\textasciitilde{}',
-        '^': r'\textasciicircum{}',
-    }
-    for char, escaped in replacements.items():
-        text = text.replace(char, escaped)
-    return text
+    return LATEX_ESCAPE_RE.sub(lambda match: LATEX_ESCAPES[match.group(0)], str(text))
 
 
 def format_decimal(value):
-    return "%.2f" % float(value)
+    return format(Decimal(value), '.2f')
 
 
 def _lignes_facture(bon):
@@ -146,11 +150,13 @@ def generer_facture(request, id):
 
         # Copier le logo et le cachet
         if not os.path.exists(logo_src):
-            return HttpResponse(f"Logo non trouvé : {logo_src}", status=500)
+            logger.error("Logo introuvable pour la facture %s : %s", bon.reference, logo_src)
+            return HttpResponse("Erreur de génération de la facture.", status=500)
         shutil.copy(logo_src, logo_dst)
 
         if not os.path.exists(cachet_src):
-            return HttpResponse(f"Cachet non trouvé : {cachet_src}", status=500)
+            logger.error("Cachet introuvable pour la facture %s : %s", bon.reference, cachet_src)
+            return HttpResponse("Erreur de génération de la facture.", status=500)
         shutil.copy(cachet_src, cachet_dst)
 
         # Compiler LaTeX (deux passes : la seconde résout \pageref{LastPage} du pied de page)
@@ -173,22 +179,27 @@ def generer_facture(request, id):
                     except Exception:
                         with open(log_path, 'rb') as f:
                             log_content = f.read().decode('utf-8', errors='replace')
-                    return HttpResponse(
-                        f"Erreur LaTeX :\n{log_content}",
-                        status=500,
-                        content_type="text/plain"
+                    logger.error(
+                        "Échec LaTeX pour la facture %s :\n%s",
+                        bon.reference, log_content,
                     )
-                return HttpResponse("Compilation LaTeX échouée sans log.", status=500)
+                else:
+                    logger.error(
+                        "Échec LaTeX pour la facture %s (aucun log).", bon.reference,
+                    )
+                return HttpResponse("Erreur de génération de la facture.", status=500)
 
         if not os.path.exists(pdf_path):
-            return HttpResponse("PDF non généré.", status=500)
+            logger.error("PDF non généré pour la facture %s.", bon.reference)
+            return HttpResponse("Erreur de génération de la facture.", status=500)
 
         # Lire le PDF
         try:
             with open(pdf_path, 'rb') as f:
                 pdf_data = f.read()
-        except Exception as e:
-            return HttpResponse(f"Erreur lecture PDF : {e}", status=500)
+        except OSError:
+            logger.exception("Erreur de lecture du PDF pour la facture %s.", bon.reference)
+            return HttpResponse("Erreur de génération de la facture.", status=500)
 
         # Réponse HTTP
         response = HttpResponse(pdf_data, content_type='application/pdf')

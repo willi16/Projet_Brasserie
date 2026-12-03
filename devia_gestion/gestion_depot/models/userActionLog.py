@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.db import models
 from django.contrib.auth.models import User
 
@@ -6,10 +7,12 @@ def _get_client_ip(request):
     """Retourne l'IP du client de manière sûre (valide et propre)."""
     if request is None:
         return None
-    xff = request.META.get('HTTP_X_FORWARDED_FOR')
-    if xff:
-        candidate = xff.split(',')[0].strip()
-    else:
+    candidate = None
+    if getattr(settings, 'TRUST_X_FORWARDED_FOR', False):
+        xff = request.META.get('HTTP_X_FORWARDED_FOR')
+        if xff:
+            candidate = xff.split(',')[0].strip()
+    if not candidate:
         candidate = request.META.get('REMOTE_ADDR')
     if not candidate:
         return None

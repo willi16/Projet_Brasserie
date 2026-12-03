@@ -1,0 +1,760 @@
+%=====================================================================
+% GUIDE UTILISATEUR — Application « Deiva Gestion »
+% Dépôt de vente de boissons — DEIVA Commerce Général (Lomé, Togo)
+% Compilation : pdflatex (2 passes minimum)
+%=====================================================================
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[french]{babel}
+\usepackage[a4paper,top=2.5cm,bottom=2.5cm,left=2.5cm,right=2.5cm]{geometry}
+\usepackage{helvet}
+\renewcommand{\familydefault}{\sfdefault}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{multirow}
+\usepackage{tabularx}
+\usepackage{enumitem}
+\usepackage{titlesec}
+\usepackage{fancyhdr}
+\usepackage[hidelinks]{hyperref}
+\usepackage{tocloft}
+\usepackage{caption}
+\usepackage{listings}
+\usepackage{microtype}
+\usepackage{float}
+\usepackage{amsmath}
+
+\definecolor{bleudeiva}{RGB}{20,60,120}
+\definecolor{orangedeiva}{RGB}{255,153,0}
+\definecolor{grisclair}{RGB}{245,247,251}
+\definecolor{verdeux}{RGB}{34,120,90}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\color{bleudeiva}\textbf{Deiva Gestion}}
+\fancyhead[R]{\small Guide utilisateur}
+\fancyfoot[C]{\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\footrulewidth}{0pt}
+
+\titleformat{\section}{\Large\bfseries\color{bleudeiva}}{\thesection}{0.5em}{}
+\titleformat{\subsection}{\large\bfseries\color{bleudeiva}}{\thesubsection}{0.5em}{}
+\titleformat{\subsubsection}{\normalsize\bfseries\color{bleudeiva}}{\thesubsubsection}{0.5em}{}
+\titlespacing*{\section}{0pt}{18pt}{8pt}
+\titlespacing*{\subsection}{0pt}{12pt}{6pt}
+
+\renewcommand{\lstlistingname}{Extrait}
+\lstset{
+  basicstyle=\ttfamily\footnotesize,
+  backgroundcolor=\color{grisclair},
+  frame=single,
+  rulecolor=\color{bleudeiva!40},
+  breaklines=true,
+  showstringspaces=false,
+  columns=flexible,
+  keepspaces=true,
+  tabsize=4,
+  extendedchars=true,
+  inputencoding=utf8,
+  literate={é}{{\'e}}1 {è}{{\`e}}1 {ê}{{\^e}}1 {à}{{\`a}}1 {â}{{\^a}}1 {î}{{\^i}}1 {ô}{{\^o}}1 {û}{{\^u}}1 {ù}{{\`u}}1 {ç}{{\c c}}1 {œ}{{\oe}}1 {É}{{\'E}}1 {È}{{\`E}}1 {Ê}{{\^E}}1 {À}{{\`A}}1 {Ç}{{\c C}}1 {«}{{\guillemotleft}}1 {»}{{\guillemotright}}1 {→}{{$\rightarrow$}}1 {←}{{$\leftarrow$}}1 {×}{{$\times$}}1 {÷}{{$\div$}}1 {≥}{{$\geq$}}1 {≤}{{$\leq$}}1 {—}{{---}}1 {’}{{'}}1 {…}{{...}}1
+}
+
+\captionsetup[table]{font=footnotesize,labelfont={bf,color=bleudeiva}}
+\captionsetup[figure]{font=footnotesize,labelfont={bf,color=bleudeiva}}
+
+\begin{document}
+
+\begin{titlepage}
+  \centering
+  \vspace*{1.5cm}
+  {\color{bleudeiva}\rule{\textwidth}{2pt}}\\[0.4cm]
+  {\LARGE\bfseries DEIVA — Commerce Général}\\[0.2cm]
+  {\large Vente en Gros et en Détails de Boissons, Eaux Minérales et Divers}\\[1cm]
+  {\color{bleudeiva}\rule{\textwidth}{2pt}}\\[2cm]
+  {\Huge\bfseries GUIDE UTILISATEUR}\\[1cm]
+  {\Large Application de Gestion du Dépôt de Vente de Boissons}\\[1.2cm]
+  {\large\textbf{Deiva Gestion}}\\[0.6cm]
+  {\large Version 1.0}\\[3.5cm]
+  \begin{tabular}{rl}
+    \textbf{Établissement} & DEIVA Commerce Général \\
+    \textbf{Localisation} & Lomé — Togo \\
+    \textbf{Public} & Caissiers, Gérants, Administrateurs \\
+    \textbf{Date} & Septembre 2026 \\
+  \end{tabular}
+  \vfill
+  {\small Document interne — Diffusion confidentielle}
+\end{titlepage}
+
+\tableofcontents
+\clearpage
+
+\section{Introduction}
+\subsection{À qui s'adresse ce guide ?}
+
+Ce guide s'adresse à toutes les personnes qui utilisent l'application
+\textbf{Deiva Gestion} : caissiers, gérants et administrateurs. Il ne suppose
+aucune connaissance en programmation. Chaque opération courante est expliquée
+pas à pas, avec les règles métier à respecter.
+
+\subsection{Ce que permet l'application}
+
+Deiva Gestion couvre le cycle complet d'un dépôt de boissons :
+
+\begin{itemize}[leftmargin=1.2cm]
+  \item gérer les produits, leurs prix et leur stock ;
+  \item enregistrer les livraisons des fournisseurs ;
+  \item créer, valider et annuler des bons de vente ;
+  \item suivre les casiers emportés par les clients et calculer les sanctions ;
+  \item afficher et télécharger les factures en PDF ;
+  \item produire des rapports de ventes et des exports Excel ;
+  \item gérer les comptes des employés et le journal des actions ;
+  \item paramétrer l'identité de l'entreprise et le montant des sanctions.
+\end{itemize}
+
+\subsection{Conventions utilisées}
+
+\begin{description}[style=nextline,leftmargin=1.2cm]
+  \item[Menu] Le menu de gauche permet d'accéder aux grandes sections.
+  \item[Bouton] Les boutons sont affichés entre guillemets, par exemple
+  \og{}Nouvelle vente\fg{}.
+  \item[Remarque] Un encadré \textbf{Remarque} signale une règle importante.
+  \item[Commande] Les commandes à taper sont présentées dans un cadre gris.
+\end{description}
+
+\section{Comprendre l'application en quelques minutes}
+\subsection{Le vocabulaire métier}
+
+\begin{tabularx}{\textwidth}{@{}lX@{}}
+\toprule
+\textbf{Terme} & \textbf{Définition} \\
+\midrule
+Produit & Une boisson ou un article vendu, par exemple « Coca-Cola 50cl ». \\
+Casier & L'unité de vente. Un casier peut être vendu entier, en demi ou en quart. \\
+Fraction & Partie du casier vendue : 1,00 pour un casier entier, 0,50 pour un demi. \\
+Stock & Nombre de casiers disponibles. Il augmente à la livraison et diminue à la vente. \\
+Bon de vente & La note de vente remise au client. \\
+Bon de livraison & L'entrée de marchandises reçue d'un fournisseur. \\
+Facture & Le document officiel de la vente, visible à l'écran ou en PDF. \\
+Casier emporté & Un casier vide emporté par le client et à rendre sous 3 jours. \\
+Sanction & Montant dû par le client lorsque les casiers ne sont pas rendus à temps. \\
+Rapport & Bilan des ventes, des bénéfices et des produits sur une période. \\
+\bottomrule
+\end{tabularx}
+
+\subsection{Les rôles et leurs droits}
+
+\begin{tabularx}{\textwidth}{@{}lXXX@{}}
+\toprule
+\textbf{Action} & \textbf{Caissier} & \textbf{Gérant} & \textbf{Admin} \\
+\midrule
+Voir le tableau de bord & Oui & Oui & Oui \\
+Voir les produits & Oui & Oui & Oui \\
+Créer / modifier / supprimer un produit & Non & Oui & Oui \\
+Gérer les fournisseurs et livraisons & Non & Oui & Oui \\
+Créer une vente & Oui & Oui & Oui \\
+Voir toutes les ventes & Non, les siennes & Oui & Oui \\
+Valider / annuler une vente & Les siennes & Toutes & Toutes \\
+Gérer les casiers emportés & Oui & Oui & Oui \\
+Voir les rapports et exporter & Non & Oui & Oui \\
+Paramétrer l'entreprise et la sanction & Non & Oui & Oui \\
+Créer et gérer les comptes employés & Non & Non & Oui \\
+Consulter le journal d'activité & Non & Non & Oui \\
+\bottomrule
+\end{tabularx}
+
+\textbf{Remarque :} le compte \textbf{Admin} se crée avec la commande
+\texttt{createsuperuser}, ou s'attribue depuis \og{}Gérer les comptes\fg{}.
+Le formulaire de création d'un employé propose seulement les rôles
+\textbf{Caissier} et \textbf{Gérant}.
+
+\subsection{Le cycle d'une vente}
+
+\begin{enumerate}[leftmargin=1.2cm]
+  \item Le caissier crée un bon de vente et choisit le client.
+  \item Il ajoute les produits, les fractions et les quantités.
+  \item Le bon est d'abord enregistré au statut \textbf{En cours}.
+  \item Le caissier ou le gérant vérifie le stock puis \textbf{valide} le bon.
+  \item La validation déduit le stock et crée les mouvements de sortie.
+  \item Le client peut recevoir une facture imprimée ou en PDF.
+  \item Si des casiers ont été emportés, ils sont enregistrés puis suivis.
+\end{enumerate}
+
+\subsection{Le cycle d'une livraison}
+
+\begin{enumerate}[leftmargin=1.2cm]
+  \item Le gérant choisit le fournisseur.
+  \item Il ajoute les produits reçus, les quantités et les prix.
+  \item L'application contrôle que le prix de vente est supérieur ou égal au prix d'achat.
+  \item La validation augmente le stock et met à jour les prix du produit.
+\end{enumerate}
+
+\section{Première connexion et prise en main}
+\subsection{Ouvrir l'application}
+
+Selon l'installation, l'adresse est :
+
+\begin{itemize}[leftmargin=1.2cm]
+  \item en local : \url{http://127.0.0.1:8000} ;
+  \item sur le réseau : \url{http://ADRESSE-IP-DU-SERVEUR:8000} ;
+  \item avec Docker : \url{http://ADRESSE-DU-SERVEUR:PORT} (port 8000 par défaut).
+\end{itemize}
+
+\subsection{Se connecter}
+
+\begin{enumerate}[leftmargin=1.2cm]
+  \item Ouvrir l'adresse dans un navigateur récent.
+  \item Saisir le nom d'utilisateur et le mot de passe fournis par l'administrateur.
+  \item Cliquer sur \og{}Se connecter\fg{}.
+\end{enumerate}
+
+En cas d'erreur, vérifier les majuscules, les espaces et le clavier. Après
+plusieurs échecs, demander à l'administrateur de réinitialiser le compte.
+
+\subsection{Découvrir l'interface}
+
+La barre latérale gauche contient les sections autorisées pour le rôle connecté.
+Le bandeau supérieur affiche le nom de l'utilisateur et permet de se déconnecter.
+Le mode sombre est disponible depuis l'icône de lune.
+
+\subsection{Modifier son profil}
+
+Le menu \og{}Profil\fg{} permet de consulter ses informations et de modifier
+certains champs personnels : téléphone, adresse, date de naissance, statut marital
+et photo. Le nom d'utilisateur et le rôle sont gérés par l'administrateur.
+
+\section{Le tableau de bord}
+
+Le tableau de bord donne une vue rapide de l'activité :
+
+\begin{itemize}[leftmargin=1.2cm]
+  \item les ventes récentes ;
+  \item le chiffre d'affaires des 7 et 30 derniers jours ;
+  \item le ticket moyen ;
+  \item les produits disponibles et les produits en alerte de stock ;
+  \item les casiers en retard ;
+  \item les graphiques des ventes, des catégories, des meilleurs produits et du stock.
+\end{itemize}
+
+Les boutons d'accès rapide permettent de créer une vente ou de consulter les
+produits. Les montants et les graphiques se mettent à jour automatiquement à
+l'ouverture de la page.
+
+\section{Gérer les produits et le stock}
+\subsection{Consulter la liste des produits}
+
+Le menu \og{}Produits\fg{} affiche le nom, la catégorie, le prix d'achat, le prix
+de vente, le stock disponible et le statut d'alerte. La recherche et les filtres
+permettent de retrouver rapidement un article.
+
+\subsection{Ajouter un produit}
+
+\begin{enumerate}[leftmargin=1.2cm]
+  \item Cliquer sur \og{}Ajouter un produit\fg{}.
+  \item Saisir le nom complet, par exemple « Coca-Cola 50cl ».
+  \item Choisir la catégorie : boisson, bière, eau, sucrerie ou canette.
+  \item Indiquer le nombre de bouteilles par casier.
+  \item Choisir le mode de prix de vente :
+    \begin{itemize}
+      \item \textbf{Pourcentage} : la valeur saisie est une majoration appliquée
+      plus tard au prix d'achat. Le prix final sera calculé à la livraison avec
+      la formule : prix d'achat $\times (1 + \text{pourcentage} / 100)$.
+      \item \textbf{Prix direct} : la valeur saisie est le prix de vente final
+      en FCFA par casier. Ce prix est conservé pour les livraisons suivantes.
+    \end{itemize}
+  \item Saisir le prix d'achat et le seuil d'alerte.
+  \item Enregistrer.
+\end{enumerate}
+
+\textbf{Remarque :} le prix de vente doit toujours être supérieur ou égal au prix
+d'achat.
+
+\subsection{Ajouter plusieurs produits}
+
+Le bouton \og{}Ajouter plusieurs produits\fg{} permet de créer de 2 à 20 produits
+en une seule fois. Chaque ligne possède son propre mode de prix. Le champ affiché
+change automatiquement selon le mode choisi : majoration en pourcentage ou prix
+direct final.
+
+\subsection{Modifier ou supprimer un produit}
+
+Utiliser les boutons de la ligne du produit. La suppression est refusée lorsqu'un
+produit est déjà utilisé dans une vente ou une livraison. Dans ce cas, il faut
+conserver le produit pour préserver l'historique.
+
+\subsection{Comprendre le stock}
+
+Le stock est calculé automatiquement à partir des mouvements :
+
+\[
+\text{stock disponible} = \text{entrées de livraison} - \text{sorties de vente}
+\]
+
+Un produit dont le stock atteint le seuil d'alerte est signalé dans la liste et
+sur le tableau de bord.
+
+\subsection{Les modèles de casier}
+
+Le modèle de casier dépend de la catégorie et de la capacité du produit :
+
+\begin{tabularx}{\textwidth}{@{}lX@{}}
+\toprule
+\textbf{Cas} & \textbf{Modèle proposé} \\
+\midrule
+Bière ou sucrerie de moins de 50 cl & PM24 (24 bouteilles) \\
+Bière ou sucrerie de 50 cl et plus & GM12 ou GM20 \\
+Boisson ou eau & Emballage standard \\
+Canette & Pas de casier \\
+\bottomrule
+\end{tabularx}
+
+\section{Gérer les fournisseurs}
+\subsection{Consulter et ajouter un fournisseur}
+
+Le menu \og{}Fournisseurs\fg{} liste les partenaires. Le bouton
+\og{}Ajouter un fournisseur\fg{} permet de saisir le nom, le contact et l'adresse.
+
+\subsection{Modifier ou supprimer}
+
+Un fournisseur peut être modifié à tout moment. La suppression est bloquée
+lorsque des livraisons existent déjà, afin de conserver l'historique.
+
+\section{Enregistrer les livraisons}
+\subsection{Créer une livraison}
+
+\begin{enumerate}[leftmargin=1.2cm]
+  \item Ouvrir le menu \og{}Livraisons\fg{} puis \og{}Enregistrer une livraison\fg{}.
+  \item Choisir le fournisseur.
+  \item Ajouter une ou plusieurs lignes :
+    \begin{itemize}
+      \item produit ;
+      \item modèle de casier ;
+      \item prix d'achat ;
+      \item prix de vente ;
+      \item quantité reçue.
+    \end{itemize}
+  \item Vérifier les calculs puis enregistrer.
+\end{enumerate}
+
+Le prix de vente peut être saisi directement. S'il est laissé vide, l'application
+utilise le prix direct enregistré sur le produit, ou applique la majoration
+prévue au prix d'achat.
+
+\subsection{Effet sur le stock et les prix}
+
+Une livraison validée :
+
+\begin{itemize}[leftmargin=1.2cm]
+  \item augmente le stock du produit ;
+  \item crée un mouvement d'entrée ;
+  \item met à jour le dernier prix d'achat et le prix de vente du produit ;
+  \item conserve une référence de livraison, par exemple \texttt{LIV-0001}.
+\end{itemize}
+
+\section{Vendre à un client}
+\subsection{Créer un bon de vente}
+
+\begin{enumerate}[leftmargin=1.2cm]
+  \item Cliquer sur \og{}Nouvelle vente\fg{}.
+  \item Saisir le nom du client.
+  \item Choisir le type de paiement : \textbf{Espèces} ou \textbf{Crédit}.
+  \item Ajouter les lignes :
+    \begin{itemize}
+      \item produit ;
+      \item fraction de casier (0,25 à 9,99) ;
+      \item quantité ;
+      \item modèle de casier pour les bières et sucreries.
+    \end{itemize}
+  \item Vérifier le total estimé affiché en bas du formulaire.
+  \item Cliquer sur \og{}Enregistrer\fg{}.
+\end{enumerate}
+
+Le stock est contrôlé en temps réel. Si la quantité demandée dépasse le stock
+disponible, l'application affiche une alerte et empêche l'enregistrement.
+
+\textbf{Remarque :} lorsqu'un produit atteint son seuil d'alerte, seul un
+\textbf{Gérant} ou un \textbf{Admin} peut créer la vente. Le blocage intervient
+à la création du bon, pas à sa validation.
+
+\subsection{Comprendre le total}
+
+Le total d'une ligne est calculé ainsi :
+
+\[
+\text{total ligne} = \text{prix de vente du casier} \times \text{fraction}
+\times \text{quantité}
+\]
+
+Le total du bon est la somme des lignes. Les montants sont affichés en FCFA.
+
+\subsection{Consulter les ventes}
+
+Le menu \og{}Ventes\fg{} affiche les bons avec leur référence, leur date, leur
+client, leur vendeur, leur montant et leur statut. Les filtres permettent de
+rechercher par date, statut ou vendeur. Un caissier ne voit que ses propres ventes.
+
+\subsection{Valider un bon}
+
+Un bon enregistré reste au statut \textbf{En cours}. Pour le valider :
+
+\begin{enumerate}[leftmargin=1.2cm]
+  \item Ouvrir le détail du bon.
+  \item Vérifier les produits et les quantités.
+  \item Cliquer sur \og{}Valider\fg{}.
+\end{enumerate}
+
+La validation revérifie le stock, crée les mouvements de sortie et passe le bon
+au statut \textbf{Validé}.
+
+\subsection{Annuler un bon validé}
+
+L'annulation est possible depuis le détail du bon. Un motif est obligatoire.
+L'application réintègre le stock et passe le bon au statut \textbf{Annulé}.
+Cette opération doit rester exceptionnelle et tracée.
+
+\section{Suivre les casiers emportés}
+\subsection{Principe}
+
+Lorsqu'un client emporte un casier vide, il doit le rendre sous \textbf{3 jours}.
+Passé ce délai, une sanction est calculée automatiquement.
+
+\subsection{Enregistrer des casiers}
+
+Depuis le détail d'un bon contenant une bière ou une sucrerie, cliquer sur
+\og{}Enregistrer des casiers\fg{}. Choisir le modèle et le nombre de casiers
+emportés.
+
+\subsection{Consulter et filtrer}
+
+Le menu \og{}Casiers emportés\fg{} propose les filtres : tous, en attente, en
+retard et retournés. Chaque ligne indique le client, le bon, le modèle, le nombre
+de casiers, les bouteilles restantes et la sanction éventuelle.
+
+\subsection{Enregistrer un retour}
+
+Cliquer sur \og{}Retour\fg{} sur la ligne concernée, puis saisir la quantité
+rendue. Un retour peut être partiel ou total. Un retour total enregistre
+automatiquement la date de retour complet.
+
+\subsection{Comprendre la sanction}
+
+La sanction par défaut est de \textbf{500 FCFA par bouteille non rendue}. Le
+montant est configurable dans \og{}Paramètres\fg{} par un gérant ou un admin.
+La sanction s'applique uniquement lorsque le délai de 3 jours est dépassé et
+qu'il reste des bouteilles non rendues.
+
+\section{Factures}
+\subsection{Afficher une facture}
+
+Depuis le détail d'un bon, cliquer sur \og{}Aperçu facture\fg{}. La facture
+s'affiche au format A5, prête à être imprimée.
+
+\subsection{Télécharger le PDF}
+
+Cliquer sur \og{}Télécharger le PDF\fg{}. Le PDF est généré avec LaTeX
+(\texttt{pdflatex}). Dans Docker, LaTeX est déjà installé. En installation
+locale, il faut installer une distribution LaTeX.
+
+\subsection{Qui peut voir une facture ?}
+
+Un caissier ne peut voir que les factures de ses propres bons. Un gérant ou un
+admin peut voir toutes les factures. La facture d'un bon annulé reste consultable
+pour l'historique.
+
+\section{Rapports et exports}
+\subsection{Ouvrir le rapport}
+
+Le menu \og{}Rapports\fg{} est réservé aux gérants et aux admins. Il permet de
+choisir une période : journalière, hebdomadaire, mensuelle ou des dates
+personnalisées.
+
+\subsection{Lire les indicateurs}
+
+Le rapport présente notamment :
+
+\begin{itemize}[leftmargin=1.2cm]
+  \item le chiffre d'affaires ;
+  \item le coût des marchandises vendues ;
+  \item le bénéfice ;
+  \item le produit le plus vendu et le moins vendu ;
+  \item les casiers non rendus ;
+  \item l'inventaire et la valeur du stock ;
+  \item des graphiques de ventes.
+\end{itemize}
+
+\subsection{Exporter en Excel}
+
+Le bouton \og{}Exporter en Excel\fg{} génère un fichier \texttt{.xlsx} avec les
+données de la période sélectionnée.
+
+\subsection{Rapport quotidien automatique}
+
+Avec Docker, un conteneur dédié génère le rapport chaque jour à 23h55, heure du
+conteneur, puis le place dans le dossier des médias. Le rapport est aussi généré
+au démarrage du conteneur.
+
+\section{Comptes employés, journal et paramètres}
+\subsection{Créer un compte employé}
+
+Cette action est réservée aux admins. Le formulaire demande :
+
+\begin{itemize}[leftmargin=1.2cm]
+  \item identifiants et mot de passe ;
+  \item email ;
+  \item nom complet, téléphone, adresse ;
+  \item date de naissance et statut marital ;
+  \item rôle : Caissier ou Gérant ;
+  \item photo, carte d'identité recto et carte d'identité verso (obligatoires).
+\end{itemize}
+
+Un email de bienvenue est envoyé à l'adresse indiquée si la configuration SMTP
+est correcte.
+
+\subsection{Gérer les comptes}
+
+Le menu \og{}Gérer les comptes\fg{} permet d'activer ou de désactiver un compte
+et de modifier son rôle. Pour attribuer le rôle Admin, utiliser la modification
+des rôles sur un compte existant.
+
+\subsection{Journal d'activité}
+
+Le journal conserve les actions importantes : connexions, créations, modifications,
+validations et annulations. Il est consultable et exportable en Excel par un admin.
+
+\subsection{Paramètres de l'entreprise}
+
+Le menu \og{}Entreprise\fg{} permet de modifier le nom, le sous-titre, la
+description, les contacts, l'adresse, la devise, le logo, le cachet et l'image de
+fond de la page de connexion.
+
+\subsection{Paramètres de sanction}
+
+Le menu \og{}Paramètres\fg{} permet de modifier le montant de la sanction par
+bouteille non rendue. La valeur doit rester réaliste et être validée par la
+direction.
+
+\section{Aide-mémoire et dépannage}
+\subsection{Commandes utiles}
+
+\begin{lstlisting}
+python manage.py migrate
+python manage.py createsuperuser
+python manage.py create_groups
+python manage.py seed_data
+python manage.py collectstatic
+python manage.py generer_rapport_quotidien
+python manage.py check
+\end{lstlisting}
+
+\textbf{Attention :} \texttt{seed\_data} supprime les données existantes avant de
+créer les données de démonstration. Ne jamais l'utiliser sur une base de production.
+
+\subsection{Comptes de démonstration}
+
+Après \texttt{seed\_data} :
+
+\begin{tabularx}{\textwidth}{@{}lll@{}}
+\toprule
+\textbf{Compte} & \textbf{Mot de passe} & \textbf{Rôle} \\
+\midrule
+\texttt{admin} & \texttt{admin123} & Superutilisateur \\
+\texttt{gerant1} & \texttt{gerant123} & Gérant \\
+\texttt{caissier1} & \texttt{caissier123} & Caissier \\
+\bottomrule
+\end{tabularx}
+
+Ces comptes sont réservés aux tests. Les mots de passe doivent être changés avant
+toute utilisation réelle.
+
+\subsection{Problèmes fréquents}
+
+\begin{description}[style=nextline,leftmargin=1.2cm]
+  \item[La page s'affiche sans style] Vérifier que \texttt{collectstatic} a été
+  exécuté et que le navigateur n'utilise pas une ancienne version. Forcer le
+  rechargement avec \texttt{Ctrl+F5}.
+  \item[Erreur DisallowedHost] Ajouter l'adresse ou le domaine utilisé dans
+  \texttt{ALLOWED\_HOSTS}, puis redémarrer l'application.
+  \item[Le PDF ne se génère pas] Vérifier que \texttt{pdflatex} est installé.
+  Avec Docker, reconstruire l'image ou vérifier les logs du conteneur web.
+  \item[Les emails ne partent pas] Vérifier les paramètres SMTP et utiliser un
+  mot de passe d'application pour Gmail.
+  \item[Mot de passe oublié] Demander à l'administrateur de réinitialiser le
+  compte depuis l'administration Django.
+  \item[Base de données verrouillée en local] Utiliser PostgreSQL via Docker
+  pour plusieurs utilisateurs simultanés.
+\end{description}
+
+\subsection{Règles métier à retenir}
+
+\begin{itemize}[leftmargin=1.2cm]
+  \item une vente validée ne se modifie pas : elle s'annule avec un motif ;
+  \item le stock ne se saisit pas à la main : il vient des livraisons et des ventes ;
+  \item les casiers ne concernent que les bières et les sucreries ;
+  \item les casiers doivent être rendus sous 3 jours ;
+  \item un caissier ne voit que ses propres ventes et factures ;
+  \item seuls les gérants et admins voient les rapports et paramètres.
+\end{itemize}
+
+\section{Déploiement avec Docker}
+\subsection{Principe}
+
+L'application peut être publiée comme image Docker sur Docker Hub. Les utilisateurs
+récupèrent ensuite l'image et démarrent l'application avec Docker Compose. Les
+données sont conservées dans deux volumes : PostgreSQL et les médias.
+
+\subsection{Configuration}
+
+Le fichier \texttt{.env.example} contient tous les réglages. Le copier en
+\texttt{.env} puis adapter les valeurs :
+
+\begin{lstlisting}
+cp .env.example .env
+\end{lstlisting}
+
+Les variables principales sont :
+
+\begin{longtable}{@{}p{4.2cm}p{9.2cm}@{}}
+\toprule
+\textbf{Variable} & \textbf{Rôle} \\
+\midrule
+\texttt{DEIVA\_IMAGE} & Nom complet de l'image Docker Hub, par exemple
+\texttt{docker.io/moncompte/devia-gestion}. \\
+\texttt{DEIVA\_TAG} & Version de l'image : \texttt{latest} ou une version fixe. \\
+\texttt{ALLOWED\_HOSTS} & Adresses autorisées, séparées par des virgules. \\
+\texttt{BIND\_ADDR} & Adresse d'écoute du port publié (\texttt{0.0.0.0} par défaut). \\
+\texttt{WEB\_PORT} & Port accessible depuis le navigateur (8000 par défaut). \\
+\texttt{DEBUG} & Toujours \texttt{False} en production. \\
+\texttt{SECRET\_KEY} & Longue clé aléatoire, sans caractère dollar. \\
+\texttt{TZ} & Fuseau horaire du conteneur pour le rapport quotidien. \\
+\texttt{DB\_NAME}, \texttt{DB\_USER}, \texttt{DB\_PASSWORD} & Identifiants PostgreSQL. \\
+\texttt{DB\_HOST}, \texttt{DB\_PORT} & Connexion interne à PostgreSQL. \\
+\texttt{EMAIL\_*} & Configuration SMTP pour les emails. \\
+\texttt{USE\_HTTPS} & Passer à \texttt{True} uniquement derrière un proxy TLS. \\
+\bottomrule
+\end{longtable}
+
+\subsection{Publier l'image (mainteneur)}
+
+\begin{lstlisting}
+export DOCKERHUB_USER=moncompte
+./deploy-hub.sh --publish 1.0.0
+\end{lstlisting}
+
+Le script construit l'image pour \texttt{linux/amd64} et \texttt{linux/arm64},
+puis la pousse sur Docker Hub avec les tags \texttt{1.0.0} et \texttt{latest}.
+
+\subsection{Démarrer chez un utilisateur}
+
+\begin{lstlisting}
+cp .env.example .env
+# adapter .env
+docker compose --env-file .env -f docker-compose.hub.yml pull
+docker compose --env-file .env -f docker-compose.hub.yml up -d
+\end{lstlisting}
+
+Ou simplement :
+
+\begin{lstlisting}
+./deploy-hub.sh
+\end{lstlisting}
+
+Ouvrir ensuite \url{http://ADRESSE-DU-SERVEUR:8000}. Créer le premier
+administrateur :
+
+\begin{lstlisting}
+docker compose --env-file .env -f docker-compose.hub.yml exec web \
+  python manage.py createsuperuser
+\end{lstlisting}
+
+\subsection{Sauvegarde et mise à jour}
+
+Sauvegarde de la base :
+
+\begin{lstlisting}
+docker compose --env-file .env -f docker-compose.hub.yml exec -T db \
+  pg_dump -U "$DB_USER" "$DB_NAME" > backup.sql
+\end{lstlisting}
+
+Mise à jour de l'application :
+
+\begin{lstlisting}
+docker compose --env-file .env -f docker-compose.hub.yml pull
+docker compose --env-file .env -f docker-compose.hub.yml up -d
+\end{lstlisting}
+
+Les volumes \texttt{pgdata} et \texttt{media\_data} conservent les données entre
+les mises à jour. Ne jamais supprimer ces volumes sans sauvegarde.
+
+\subsection{HTTPS et accès distant}
+
+Pour un accès depuis Internet, placer un proxy inverse (Nginx, Traefik ou Caddy)
+devant l'application, configurer le domaine dans \texttt{ALLOWED\_HOSTS}, puis
+passer \texttt{USE\_HTTPS=True}. Ne pas exposer directement PostgreSQL : le
+service \texttt{db} n'est pas publié sur l'hôte.
+
+\appendix
+
+\section{Annexe A — Adresses principales}
+
+\begin{longtable}{@{}p{6.2cm}p{7.2cm}@{}}
+\toprule
+\textbf{Fonction} & \textbf{Adresse} \\
+\midrule
+Connexion & \texttt{/login/} \\
+Tableau de bord & \texttt{/gestion/} \\
+Produits & \texttt{/gestion/produits/} \\
+Fournisseurs & \texttt{/gestion/fournisseurs/} \\
+Livraisons & \texttt{/gestion/livraisons/} \\
+Ventes & \texttt{/gestion/ventes/} \\
+Casiers emportés & \texttt{/gestion/casiers/} \\
+Rapports & \texttt{/gestion/rapport/} \\
+Profil & \texttt{/gestion/profil/} \\
+Gérer les comptes & \texttt{/gestion/manage-users/} \\
+Journal d'activité & \texttt{/gestion/manage-users/logs/} \\
+Paramètres entreprise & \texttt{/gestion/parametres/entreprise/} \\
+Paramètres sanction & \texttt{/gestion/parametres/sanction/} \\
+\bottomrule
+\end{longtable}
+
+\section{Annexe B — Matrice des droits simplifiée}
+
+\begin{tabularx}{\textwidth}{@{}lXXX@{}}
+\toprule
+\textbf{Section} & \textbf{Caissier} & \textbf{Gérant} & \textbf{Admin} \\
+\midrule
+Tableau de bord & Oui & Oui & Oui \\
+Ventes (création) & Oui & Oui & Oui \\
+Ventes (toutes) & Non & Oui & Oui \\
+Produits (consultation) & Oui & Oui & Oui \\
+Produits (gestion) & Non & Oui & Oui \\
+Livraisons & Non & Oui & Oui \\
+Fournisseurs & Non & Oui & Oui \\
+Casiers & Oui & Oui & Oui \\
+Rapports & Non & Oui & Oui \\
+Comptes & Non & Non & Oui \\
+Journal & Non & Non & Oui \\
+Paramètres & Non & Oui & Oui \\
+\bottomrule
+\end{tabularx}
+
+\section{Annexe C — Démarrage local sans Docker}
+
+\begin{lstlisting}
+python3 -m venv venv
+source venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env
+python manage.py migrate
+python manage.py createsuperuser
+python manage.py runserver
+\end{lstlisting}
+
+Sous Windows, remplacer l'activation par \texttt{venv\textbackslash Scripts\textbackslash activate}.
+Le script \texttt{setup\_local.sh} ou \texttt{setup\_local.bat} automatise ces
+étapes.
+
+\end{document}

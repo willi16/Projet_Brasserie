@@ -1,17 +1,19 @@
+name: devia_gestion
+
 services:
   web:
     build: .
     ports:
-      - "80:8000"
+      - "${BIND_ADDR:-0.0.0.0}:${WEB_PORT:-8000}:8000"
     env_file:
       - .env
     environment:
-      - ALLOWED_HOSTS=0.0.0.0,localhost,127.0.0.1,devia,192.168.43.25
       - DB_ENGINE=postgres
       - DB_HOST=db
       - DB_PORT=5432
     depends_on:
-      - db
+      db:
+        condition: service_healthy
     volumes:
       - media_data:/app/media
     healthcheck:
@@ -19,7 +21,7 @@ services:
       interval: 30s
       timeout: 5s
       retries: 5
-      start_period: 40s
+      start_period: 60s
     restart: unless-stopped
 
   cron:
@@ -28,13 +30,12 @@ services:
     env_file:
       - .env
     environment:
-      - ALLOWED_HOSTS=0.0.0.0,localhost,127.0.0.1,devia,192.168.43.25
       - DB_ENGINE=postgres
       - DB_HOST=db
       - DB_PORT=5432
     depends_on:
       db:
-        condition: service_started
+        condition: service_healthy
       web:
         condition: service_healthy
     volumes:
@@ -43,14 +44,18 @@ services:
 
   db:
     image: postgres:16
-    env_file:
-      - .env
     environment:
-      POSTGRES_DB: ${DB_NAME}
-      POSTGRES_USER: ${DB_USER}
-      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_DB: ${DB_NAME:-gestion_db}
+      POSTGRES_USER: ${DB_USER:-gestion_user}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD must be set in .env}
     volumes:
       - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
     restart: unless-stopped
 
 volumes:

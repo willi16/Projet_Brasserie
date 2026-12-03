@@ -13,7 +13,9 @@ run_report
 while true; do
   NEXT_HOUR=23
   NEXT_MIN=55
-  NOW_MIN=$(( $(date +%H) * 60 + $(date +%M) ))
+  NOW_HOUR=$(( $(date +%-H) ))
+  NOW_MINUTE=$(( $(date +%-M) ))
+  NOW_MIN=$(( NOW_HOUR * 60 + NOW_MINUTE ))
   TARGET_MIN=$(( NEXT_HOUR * 60 + NEXT_MIN ))
   if [ "$NOW_MIN" -ge "$TARGET_MIN" ]; then
     SLEEP_MIN=$(( 1440 - NOW_MIN + TARGET_MIN ))
