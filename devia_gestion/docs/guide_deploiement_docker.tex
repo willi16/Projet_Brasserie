@@ -1,0 +1,677 @@
+%=====================================================================
+% GUIDE DE DÉPLOIEMENT DOCKER — Application « Deiva Gestion »
+% Publication Docker Hub, installation sur un nouveau poste,
+% configuration PostgreSQL et mise en production.
+% Compilation : pdflatex (2 passes minimum)
+%=====================================================================
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[french]{babel}
+\usepackage[a4paper,top=2.5cm,bottom=2.5cm,left=2.5cm,right=2.5cm]{geometry}
+\usepackage{helvet}
+\renewcommand{\familydefault}{\sfdefault}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage{enumitem}
+\usepackage{titlesec}
+\usepackage{fancyhdr}
+\usepackage[hidelinks]{hyperref}
+\usepackage{caption}
+\usepackage{listings}
+\usepackage{microtype}
+\usepackage{float}
+\usepackage{amssymb}
+
+\definecolor{bleudeiva}{RGB}{20,60,120}
+\definecolor{orangedeiva}{RGB}{255,153,0}
+\definecolor{grisclair}{RGB}{245,247,251}
+\definecolor{verdeux}{RGB}{34,120,90}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\color{bleudeiva}\textbf{Deiva Gestion}}
+\fancyhead[R]{\small Guide de déploiement Docker}
+\fancyfoot[C]{\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\footrulewidth}{0pt}
+
+\titleformat{\section}{\Large\bfseries\color{bleudeiva}}{\thesection}{0.5em}{}
+\titleformat{\subsection}{\large\bfseries\color{bleudeiva}}{\thesubsection}{0.5em}{}
+\titleformat{\subsubsection}{\normalsize\bfseries\color{bleudeiva}}{\thesubsubsection}{0.5em}{}
+\titlespacing*{\section}{0pt}{18pt}{8pt}
+\titlespacing*{\subsection}{0pt}{12pt}{6pt}
+
+\renewcommand{\lstlistingname}{Commande}
+\lstset{
+  basicstyle=\ttfamily\footnotesize,
+  backgroundcolor=\color{grisclair},
+  frame=single,
+  rulecolor=\color{bleudeiva!40},
+  breaklines=true,
+  showstringspaces=false,
+  columns=flexible,
+  keepspaces=true,
+  tabsize=4,
+  extendedchars=true,
+  inputencoding=utf8,
+  literate={é}{{\'e}}1 {è}{{\`e}}1 {ê}{{\^e}}1 {à}{{\`a}}1 {â}{{\^a}}1 {î}{{\^i}}1 {ô}{{\^o}}1 {û}{{\^u}}1 {ù}{{\`u}}1 {ç}{{\c c}}1 {œ}{{\oe}}1 {É}{{\'E}}1 {È}{{\`E}}1 {Ê}{{\^E}}1 {À}{{\`A}}1 {Ç}{{\c C}}1 {«}{{\guillemotleft}}1 {»}{{\guillemotright}}1 {→}{{$\rightarrow$}}1 {×}{{$\times$}}1 {≥}{{$\geq$}}1 {≤}{{$\leq$}}1 {—}{{---}}1 {’}{{'}}1
+}
+
+\captionsetup[table]{font=footnotesize,labelfont={bf,color=bleudeiva}}
+\captionsetup[figure]{font=footnotesize,labelfont={bf,color=bleudeiva}}
+
+\begin{document}
+
+\begin{titlepage}
+  \centering
+  \vspace*{1.5cm}
+  {\color{bleudeiva}\rule{\textwidth}{2pt}}\\[0.4cm]
+  {\LARGE\bfseries DEIVA — Commerce Général}\\[0.2cm]
+  {\large Vente en Gros et en Détails de Boissons, Eaux Minérales et Divers}\\[1cm]
+  {\color{bleudeiva}\rule{\textwidth}{2pt}}\\[2cm]
+  {\Huge\bfseries GUIDE DE DÉPLOIEMENT}\\[0.4cm]
+  {\Huge\bfseries DOCKER}\\[1cm]
+  {\Large Publication Docker Hub et mise en production}\\[1.2cm]
+  {\large\textbf{Deiva Gestion}}\\[0.6cm]
+  {\large Version 1.0}\\[3cm]
+  \begin{tabular}{rl}
+    \textbf{Établissement} & DEIVA Commerce Général \\
+    \textbf{Localisation} & Lomé — Togo \\
+    \textbf{Public} & Administrateurs et techniciens \\
+    \textbf{Base de données} & PostgreSQL 16 \\
+    \textbf{Date} & Septembre 2026 \\
+  \end{tabular}
+  \vfill
+  {\small Document interne — Diffusion confidentielle}
+\end{titlepage}
+
+\tableofcontents
+\clearpage
+
+\section{Vue d'ensemble}
+\subsection{Objectif}
+
+Ce guide explique comment :
+
+\begin{enumerate}[leftmargin=1.2cm]
+  \item construire et publier l'image de Deiva Gestion sur Docker Hub ;
+  \item installer Docker sur un nouveau poste, quel que soit le système ;
+  \item récupérer l'image et démarrer l'application sur une autre machine ;
+  \item terminer la configuration de production avec PostgreSQL ;
+  \item sauvegarder, restaurer et mettre à jour l'application.
+\end{enumerate}
+
+\subsection{Architecture déployée}
+
+Docker Compose démarre trois services :
+
+\begin{tabularx}{\textwidth}{@{}p{3cm}X@{}}
+\toprule
+\textbf{Service} & \textbf{Rôle} \\
+\midrule
+\texttt{web} & Application Django servie par Gunicorn et WhiteNoise. \\
+\texttt{cron} & Génération du rapport quotidien à 23h55 et au démarrage. \\
+\texttt{db} & Base PostgreSQL 16, non exposée sur le réseau public. \\
+\bottomrule
+\end{tabularx}
+
+Deux volumes conservent les données :
+
+\begin{itemize}[leftmargin=1.2cm]
+  \item \texttt{pgdata} : base PostgreSQL ;
+  \item \texttt{media\_data} : logos, photos, factures PDF et rapports.
+\end{itemize}
+
+\subsection{Fichiers Docker fournis}
+
+\begin{longtable}{@{}p{5.2cm}p{9.2cm}@{}}
+\toprule
+\textbf{Fichier} & \textbf{Rôle} \\
+\midrule
+\texttt{Dockerfile} & Construit l'image Python + Django + LaTeX. \\
+\texttt{.dockerignore} & Exclut les secrets, bases locales et fichiers inutiles. \\
+\texttt{docker-compose.yml} & Démarrage local en construisant l'image sur la machine. \\
+\texttt{docker-compose.hub.yml} & Démarrage par image publiée sur Docker Hub. \\
+\texttt{.env.example} & Modèle de configuration avec tous les réglages. \\
+\texttt{deploy-hub.sh} & Publication multi-arch et démarrage par image Hub. \\
+\texttt{docker-ops.sh} & Commandes d'exploitation : logs, sauvegarde, mise à jour, admin. \\
+\texttt{start.sh} & Migrations, fichiers statiques et lancement de Gunicorn. \\
+\texttt{cron\_rapport.sh} & Boucle du rapport quotidien. \\
+\bottomrule
+\end{longtable}
+
+\section{Installer Docker selon le système}
+\subsection{Windows 10 et 11}
+
+\begin{enumerate}[leftmargin=1.2cm]
+  \item Vérifier que la virtualisation est activée dans le BIOS/UEFI.
+  \item Installer ou mettre à jour WSL 2 :
+\end{enumerate}
+
+\begin{lstlisting}
+wsl --install
+wsl --update
+\end{lstlisting}
+
+\begin{enumerate}[leftmargin=1.2cm,start=3]
+  \item Télécharger \textbf{Docker Desktop for Windows} depuis le site officiel de Docker.
+  \item Lancer l'installateur et cocher l'utilisation de WSL 2.
+  \item Redémarrer Windows puis ouvrir Docker Desktop.
+  \item Vérifier dans PowerShell :
+\end{enumerate}
+
+\begin{lstlisting}
+docker --version
+docker compose version
+docker run hello-world
+\end{lstlisting}
+
+Docker Desktop inclut Docker Compose et Buildx.
+
+\subsection{macOS}
+
+\begin{enumerate}[leftmargin=1.2cm]
+  \item Télécharger \textbf{Docker Desktop for Mac} (version Intel ou Apple Silicon).
+  \item Installer l'application puis la lancer.
+  \item Autoriser Docker à démarrer et attendre que l'icône soit active.
+  \item Vérifier dans le Terminal :
+\end{enumerate}
+
+\begin{lstlisting}
+docker --version
+docker compose version
+docker run hello-world
+\end{lstlisting}
+
+Avec Homebrew, l'installation peut aussi se faire avec :
+
+\begin{lstlisting}
+brew install --cask docker
+\end{lstlisting}
+
+\subsection{Ubuntu et Debian}
+
+Les commandes suivantes installent Docker Engine et le plugin Compose.
+Remplacer \texttt{ubuntu} par \texttt{debian} dans l'URL du dépôt si nécessaire.
+
+\begin{lstlisting}
+sudo apt update
+sudo apt install -y ca-certificates curl gnupg
+sudo install -m 0755 -d /etc/apt/keyrings
+sudo curl -fsSL https://download.docker.com/linux/ubuntu/gpg \
+  -o /etc/apt/keyrings/docker.asc
+sudo chmod a+r /etc/apt/keyrings/docker.asc
+echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu $(. /etc/os-release && echo "$VERSION_CODENAME") stable" \
+  | sudo tee /etc/apt/sources.list.d/docker.list > /dev/null
+sudo apt update
+sudo apt install -y docker-ce docker-ce-cli containerd.io \
+  docker-buildx-plugin docker-compose-plugin
+sudo systemctl enable --now docker
+sudo usermod -aG docker "$USER"
+newgrp docker
+\end{lstlisting}
+
+\subsection{Fedora}
+
+\begin{lstlisting}
+sudo dnf -y install dnf-plugins-core
+sudo dnf config-manager --add-repo \
+  https://download.docker.com/linux/fedora/docker-ce.repo
+sudo dnf install -y docker-ce docker-ce-cli containerd.io \
+  docker-buildx-plugin docker-compose-plugin
+sudo systemctl enable --now docker
+sudo usermod -aG docker "$USER"
+newgrp docker
+\end{lstlisting}
+
+\subsection{Arch Linux}
+
+\begin{lstlisting}
+sudo pacman -Syu docker docker-compose docker-buildx
+sudo systemctl enable --now docker
+sudo usermod -aG docker "$USER"
+newgrp docker
+\end{lstlisting}
+
+\subsection{Vérification après installation}
+
+\begin{lstlisting}
+docker --version
+docker compose version
+docker run hello-world
+\end{lstlisting}
+
+Si un message \og{}permission denied\fg{} apparaît sous Linux, fermer puis
+rouvrir la session après l'ajout au groupe \texttt{docker}, ou lancer
+temporairement les commandes avec \texttt{sudo}.
+
+\section{Préparer et publier l'image sur Docker Hub}
+\subsection{Créer le dépôt Docker Hub}
+
+\begin{enumerate}[leftmargin=1.2cm]
+  \item Créer un compte sur \url{https://hub.docker.com}.
+  \item Créer un dépôt nommé \texttt{devia-gestion}.
+  \item Choisir public ou privé. Un dépôt privé oblige les machines cibles à
+  exécuter \texttt{docker login} avant de tirer l'image.
+\end{enumerate}
+
+\subsection{Se connecter et publier}
+
+Depuis le dossier du projet, sur la machine de build :
+
+\begin{lstlisting}
+docker login
+export DOCKERHUB_USER=moncompte
+export PLATFORMS=linux/amd64,linux/arm64
+./deploy-hub.sh --publish 1.0.0
+\end{lstlisting}
+
+Le script :
+
+\begin{itemize}[leftmargin=1.2cm]
+  \item crée ou réutilise un builder Buildx ;
+  \item construit l'image pour processeurs Intel/AMD et ARM ;
+  \item pousse les tags \texttt{1.0.0} et \texttt{latest} ;
+  \item vérifie l'image publiée.
+\end{itemize}
+
+\subsection{Images produites}
+
+\begin{tabularx}{\textwidth}{@{}lX@{}}
+\toprule
+\textbf{Image} & \textbf{Usage} \\
+\midrule
+\texttt{docker.io/moncompte/devia-gestion:1.0.0} & Version figée, recommandée en production. \\
+\texttt{docker.io/moncompte/devia-gestion:latest} & Dernière version publiée. \\
+\bottomrule
+\end{tabularx}
+
+\textbf{Remarque :} la construction ARM sur une machine Intel utilise
+l'émulation QEMU et peut être lente, notamment à cause de LaTeX. Une machine
+ARM native ou une CI dédiée est plus rapide.
+
+\subsection{Vérifier l'image}
+
+\begin{lstlisting}
+docker buildx imagetools inspect \
+  docker.io/moncompte/devia-gestion:1.0.0
+\end{lstlisting}
+
+\section{Récupérer l'application sur une autre machine}
+\subsection{Copier les fichiers nécessaires}
+
+Sur la nouvelle machine, il faut au minimum :
+
+\begin{itemize}[leftmargin=1.2cm]
+  \item \texttt{docker-compose.hub.yml} ;
+  \item \texttt{.env.example} ;
+  \item \texttt{deploy-hub.sh} ;
+  \item \texttt{docker-ops.sh}.
+\end{itemize}
+
+Le plus simple est de cloner le dépôt Git ou de copier tout le dossier
+\texttt{devia\_gestion}. L'image applicative, elle, est téléchargée depuis
+Docker Hub.
+
+\subsection{Créer le fichier de configuration}
+
+\begin{lstlisting}
+cp .env.example .env
+nano .env
+\end{lstlisting}
+
+Renseigner au minimum :
+
+\begin{longtable}{@{}p{4.2cm}p{9.2cm}@{}}
+\toprule
+\textbf{Variable} & \textbf{Valeur attendue} \\
+\midrule
+\texttt{DEIVA\_IMAGE} & \texttt{docker.io/moncompte/devia-gestion} \\
+\texttt{DEIVA\_TAG} & \texttt{1.0.0} (ou \texttt{latest}) \\
+\texttt{ALLOWED\_HOSTS} & \texttt{localhost,127.0.0.1} et l'adresse IP ou le domaine du serveur \\
+\texttt{WEB\_PORT} & \texttt{8000} par défaut \\
+\texttt{DEBUG} & \texttt{False} \\
+\texttt{SECRET\_KEY} & Longue chaîne aléatoire, sans caractère dollar \\
+\texttt{DB\_NAME} & \texttt{gestion\_db} \\
+\texttt{DB\_USER} & \texttt{gestion\_user} \\
+\texttt{DB\_PASSWORD} & Mot de passe PostgreSQL fort \\
+\texttt{DB\_HOST} & \texttt{db} \\
+\texttt{DB\_PORT} & \texttt{5432} \\
+\texttt{EMAIL\_HOST\_USER} & Adresse email d'envoi \\
+\texttt{EMAIL\_HOST\_PASSWORD} & Mot de passe d'application email \\
+\texttt{DEFAULT\_FROM\_EMAIL} & Adresse d'expédition \\
+\texttt{TZ} & \texttt{UTC} ou \texttt{Africa/Lome} selon le besoin \\
+\bottomrule
+\end{longtable}
+
+Générer une clé Django :
+
+\begin{lstlisting}
+python -c "import secrets; print(secrets.token_urlsafe(50))"
+\end{lstlisting}
+
+\textbf{Remarque :} si la valeur contient le caractère \texttt{\$}, Docker
+Compose peut l'interpréter comme une variable. Utiliser une valeur sans
+\texttt{\$} ou l'échapper en \texttt{\$\$}.
+
+\subsection{Se connecter à Docker Hub si nécessaire}
+
+\begin{lstlisting}
+docker login
+\end{lstlisting}
+
+Cette étape est obligatoire si le dépôt Docker Hub est privé.
+
+\subsection{Démarrer l'application}
+
+\begin{lstlisting}
+./deploy-hub.sh
+\end{lstlisting}
+
+ou, commande par commande :
+
+\begin{lstlisting}
+docker compose --env-file .env -f docker-compose.hub.yml pull
+docker compose --env-file .env -f docker-compose.hub.yml up -d
+docker compose --env-file .env -f docker-compose.hub.yml ps
+\end{lstlisting}
+
+Le démarrage peut prendre quelques minutes : PostgreSQL doit être prêt,
+les migrations sont appliquées et les fichiers statiques sont collectés.
+
+\subsection{Créer le premier administrateur}
+
+\begin{lstlisting}
+./docker-ops.sh admin
+\end{lstlisting}
+
+ou :
+
+\begin{lstlisting}
+docker compose --env-file .env -f docker-compose.hub.yml exec web \
+  python manage.py createsuperuser
+\end{lstlisting}
+
+\subsection{Accéder à l'application}
+
+Ouvrir dans un navigateur :
+
+\begin{lstlisting}
+http://ADRESSE-DU-SERVEUR:8000
+\end{lstlisting}
+
+Pour un accès depuis le réseau local, autoriser le port dans le pare-feu du
+serveur. L'adresse doit être ajoutée à \texttt{ALLOWED\_HOSTS}.
+
+\section{Configuration de production avec PostgreSQL}
+\subsection{Base de données interne}
+
+Le fichier \texttt{docker-compose.hub.yml} configure PostgreSQL 16 :
+
+\begin{itemize}[leftmargin=1.2cm]
+  \item service \texttt{db} uniquement accessible aux conteneurs du projet ;
+  \item identifiants lus depuis \texttt{.env} ;
+  \item données conservées dans le volume \texttt{pgdata} ;
+  \item healthcheck \texttt{pg\_isready} avant le démarrage de Django.
+\end{itemize}
+
+Ne jamais publier le port 5432 sur Internet. Seul le service \texttt{web} doit
+être accessible depuis l'extérieur.
+
+\subsection{Chaîne de démarrage}
+
+Au démarrage du conteneur \texttt{web}, \texttt{start.sh} exécute :
+
+\begin{enumerate}[leftmargin=1.2cm]
+  \item \texttt{collectstatic} ;
+  \item \texttt{migrate} ;
+  \item Gunicorn sur le port 8000.
+\end{enumerate}
+
+Les migrations sont donc appliquées automatiquement à chaque mise à jour de
+l'image.
+
+\subsection{Volumes et persistance}
+
+\begin{lstlisting}
+docker volume ls
+docker volume inspect devia_gestion_pgdata
+docker volume inspect devia_gestion_media_data
+\end{lstlisting}
+
+Ne jamais supprimer ces volumes sans sauvegarde. Une commande
+\texttt{docker compose down -v} supprime aussi les volumes et donc les données.
+
+\subsection{Redémarrage automatique}
+
+Les services utilisent \texttt{restart: unless-stopped}. Après un redémarrage
+du serveur, Docker relance automatiquement les conteneurs, sauf arrêt manuel.
+
+\section{Sécurité et accès réseau}
+\subsection{Ports et pare-feu}
+
+\begin{itemize}[leftmargin=1.2cm]
+  \item n'exposer que le port choisi pour l'application, par défaut 8000 ;
+  \item ne pas exposer PostgreSQL ;
+  \item restreindre l'accès au réseau local si l'application n'est pas destinée
+  à Internet ;
+  \item sous Linux, ouvrir le port avec le pare-feu du système.
+\end{itemize}
+
+\subsection{HTTPS avec un proxy inverse}
+
+Pour un accès public, placer Nginx, Traefik ou Caddy devant Docker. Exemple
+Nginx :
+
+\begin{lstlisting}
+server {
+    listen 80;
+    server_name gestion.example.com;
+
+    location / {
+        proxy_pass http://127.0.0.1:8000;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+}
+\end{lstlisting}
+
+Configurer ensuite :
+
+\begin{lstlisting}
+ALLOWED_HOSTS=gestion.example.com
+BIND_ADDR=127.0.0.1
+WEB_PORT=8000
+USE_HTTPS=True
+\end{lstlisting}
+
+Avec Let's Encrypt, utiliser Certbot pour Nginx ou directement Caddy qui gère
+les certificats automatiquement. \texttt{USE\_HTTPS=True} active la redirection
+HTTPS et les cookies sécurisés : ne l'activer que lorsque le proxy TLS est
+opérationnel.
+
+\subsection{Bonnes pratiques}
+
+\begin{itemize}[leftmargin=1.2cm]
+  \item \texttt{DEBUG=False} en production ;
+  \item clé \texttt{SECRET\_KEY} longue, unique et secrète ;
+  \item mot de passe PostgreSQL fort et différent des autres services ;
+  \item dépôt Docker Hub privé si l'image ne doit pas être publique ;
+  \item sauvegardes régulières de la base et des médias ;
+  \item mise à jour régulière de l'image et de PostgreSQL ;
+  \item ne jamais versionner le fichier \texttt{.env}.
+\end{itemize}
+
+\section{Exploitation courante}
+\subsection{Commandes de base}
+
+\begin{lstlisting}
+./docker-ops.sh status
+./docker-ops.sh logs
+./docker-ops.sh logs web
+./docker-ops.sh health
+./docker-ops.sh restart
+./docker-ops.sh down
+\end{lstlisting}
+
+\subsection{Mettre à jour l'application}
+
+\begin{lstlisting}
+./docker-ops.sh update
+\end{lstlisting}
+
+Cette commande télécharge la nouvelle image, recrée les conteneurs et applique
+les migrations au démarrage. Les volumes sont conservés.
+
+\subsection{Sauvegarder}
+
+\begin{lstlisting}
+./docker-ops.sh backup
+\end{lstlisting}
+
+Les fichiers sont créés dans \texttt{backups/} :
+
+\begin{itemize}[leftmargin=1.2cm]
+  \item \texttt{db\_AAAAMMJJ\_HHMMSS.sql} : base complète ;
+  \item \texttt{media\_AAAAMMJJ\_HHMMSS.tar.gz} : médias.
+\end{itemize}
+
+Copier régulièrement ces fichiers sur un autre disque ou un stockage distant.
+
+\subsection{Restaurer}
+
+Restaurer d'abord la base sur une instance vide, puis les médias :
+
+\begin{lstlisting}
+./docker-ops.sh restore-db backups/db_20261203_120000.sql
+./docker-ops.sh restore-media backups/media_20261203_120000.tar.gz
+\end{lstlisting}
+
+\textbf{Attention :} la restauration SQL écrase les objets existants. Tester la
+procédure sur une machine de test avant toute restauration en production.
+
+\subsection{Commandes Django}
+
+\begin{lstlisting}
+./docker-ops.sh migrate
+./docker-ops.sh shell
+./docker-ops.sh admin
+./docker-ops.sh db
+\end{lstlisting}
+
+\section{Dépannage}
+\begin{description}[style=nextline,leftmargin=1.2cm]
+  \item[docker : command not found] Docker n'est pas installé ou le terminal
+  n'a pas été rouvert après l'installation. Reprendre la section du système
+  correspondant.
+  \item[permission denied while trying to connect to Docker] Ajouter
+  l'utilisateur au groupe \texttt{docker} puis fermer et rouvrir la session.
+  \item[Port already in use] Un autre service utilise le port 8000. Changer
+  \texttt{WEB\_PORT} dans \texttt{.env}.
+  \item[DisallowedHost] Ajouter l'adresse ou le domaine utilisé dans
+  \texttt{ALLOWED\_HOSTS}, puis redémarrer.
+  \item[CSRF verification failed] Vérifier \texttt{ALLOWED\_HOSTS} et, derrière
+  un proxy, \texttt{USE\_HTTPS=True} ainsi que les en-têtes
+  \texttt{X-Forwarded-Proto}.
+  \item[PostgreSQL password authentication failed] Vérifier
+  \texttt{DB\_NAME}, \texttt{DB\_USER} et \texttt{DB\_PASSWORD} dans
+  \texttt{.env}. Si le volume a été créé avec d'autres identifiants, il faut
+  restaurer une sauvegarde ou repartir sur un volume neuf.
+  \item[Le conteneur web redémarre en boucle] Consulter
+  \texttt{./docker-ops.sh logs web}. Vérifier PostgreSQL et les variables
+  d'environnement.
+  \item[Les images ou PDF ne fonctionnent pas] Vérifier les permissions du
+  volume \texttt{media\_data} et les logs du conteneur web.
+  \item[Le PDF ne se génère pas] L'image Docker contient LaTeX. Vérifier que
+  l'image utilisée est bien celle du projet et consulter les logs.
+  \item[Image ARM sur machine Intel trop lente] Construire uniquement pour
+  l'architecture cible ou utiliser une machine native.
+  \item[Docker Hub denied] Vérifier \texttt{docker login}, le nom du dépôt et
+  les droits du compte.
+\end{description}
+
+\appendix
+
+\section{Annexe A — Toutes les variables d'environnement}
+
+\begin{longtable}{@{}p{4.6cm}p{3.1cm}p{6.7cm}@{}}
+\toprule
+\textbf{Variable} & \textbf{Défaut} & \textbf{Description} \\
+\midrule
+\texttt{DEIVA\_IMAGE} & aucun & Image Docker Hub de l'application. \\
+\texttt{DEIVA\_TAG} & \texttt{latest} & Version de l'image. \\
+\texttt{ALLOWED\_HOSTS} & \texttt{localhost,127.0.0.1} & Domaines et IP autorisés. \\
+\texttt{BIND\_ADDR} & \texttt{0.0.0.0} & Interface d'écoute du port publié. \\
+\texttt{WEB\_PORT} & \texttt{8000} & Port accessible dans le navigateur. \\
+\texttt{USE\_HTTPS} & \texttt{False} & Active HTTPS et cookies sécurisés. \\
+\texttt{TRUST\_X\_FORWARDED\_FOR} & \texttt{False} & Réservé aux proxys maîtrisés. \\
+\texttt{DEBUG} & \texttt{False} & Mode debug Django. \\
+\texttt{SECRET\_KEY} & aucun & Clé secrète Django. \\
+\texttt{TZ} & \texttt{UTC} & Fuseau horaire du conteneur. \\
+\texttt{DB\_ENGINE} & \texttt{postgres} & Moteur de base de données. \\
+\texttt{DB\_NAME} & \texttt{gestion\_db} & Nom de la base. \\
+\texttt{DB\_USER} & \texttt{gestion\_user} & Utilisateur PostgreSQL. \\
+\texttt{DB\_PASSWORD} & aucun & Mot de passe PostgreSQL. \\
+\texttt{DB\_HOST} & \texttt{db} & Hôte PostgreSQL interne. \\
+\texttt{DB\_PORT} & \texttt{5432} & Port PostgreSQL interne. \\
+\texttt{EMAIL\_BACKEND} & SMTP Django & Backend d'envoi des emails. \\
+\texttt{EMAIL\_HOST} & \texttt{smtp.gmail.com} & Serveur SMTP. \\
+\texttt{EMAIL\_PORT} & \texttt{587} & Port SMTP. \\
+\texttt{EMAIL\_USE\_TLS} & \texttt{True} & Activation TLS. \\
+\texttt{EMAIL\_HOST\_USER} & vide & Compte SMTP. \\
+\texttt{EMAIL\_HOST\_PASSWORD} & vide & Mot de passe SMTP. \\
+\texttt{DEFAULT\_FROM\_EMAIL} & vide & Adresse d'expédition. \\
+\texttt{EMAIL\_TIMEOUT} & \texttt{10} & Délai SMTP en secondes. \\
+\bottomrule
+\end{longtable}
+
+\section{Annexe B — Aide-mémoire des commandes}
+
+\begin{lstlisting}
+# Publier une version
+export DOCKERHUB_USER=moncompte
+./deploy-hub.sh --publish 1.0.0
+
+# Démarrer sur une nouvelle machine
+cp .env.example .env
+./deploy-hub.sh
+
+# Exploitation
+./docker-ops.sh status
+./docker-ops.sh logs web
+./docker-ops.sh health
+./docker-ops.sh update
+./docker-ops.sh backup
+./docker-ops.sh admin
+
+# Arrêt sans perte de données
+./docker-ops.sh down
+\end{lstlisting}
+
+\section{Annexe C — Liste de contrôle avant mise en production}
+
+\begin{itemize}[leftmargin=1.2cm]
+  \item[$\square$] Docker et Docker Compose installés et vérifiés.
+  \item[$\square$] Image publiée avec un tag de version fixe.
+  \item[$\square$] Fichier \texttt{.env} créé et secrets modifiés.
+  \item[$\square$] \texttt{DEBUG=False}.
+  \item[$\square$] \texttt{ALLOWED\_HOSTS} contient l'adresse réelle.
+  \item[$\square$] PostgreSQL démarré et volume \texttt{pgdata} présent.
+  \item[$\square$] Super-utilisateur créé.
+  \item[$\square$] Connexion à l'application testée.
+  \item[$\square$] Rapport quotidien vérifié.
+  \item[$\square$] Sauvegarde de la base et des médias testée.
+  \item[$\square$] Ports et pare-feu configurés.
+  \item[$\square$] HTTPS et proxy inverse configurés si accès public.
+  \item[$\square$] Procédure de mise à jour et de restauration connue.
+\end{itemize}
+
+\end{document}

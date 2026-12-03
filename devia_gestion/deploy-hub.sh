@@ -6,7 +6,28 @@ IMAGE="${DOCKERHUB_USER:-CHANGE_ME}/devia-gestion"
 PLATFORMS="${PLATFORMS:-linux/amd64,linux/arm64}"
 COMPOSE_FILE="docker-compose.hub.yml"
 
+usage() {
+    cat <<'EOF'
+Usage :
+  export DOCKERHUB_USER=moncompte
+  ./deploy-hub.sh --publish 1.0.0
+  ./deploy-hub.sh
+
+Sans option, le script télécharge l'image de docker-compose.hub.yml et démarre
+l'application. Le fichier .env doit exister.
+EOF
+}
+
+if [ "${1:-}" = "--help" ] || [ "${1:-}" = "-h" ]; then
+    usage
+    exit 0
+fi
+
 if [ "${1:-}" = "--publish" ]; then
+    if [ "$IMAGE" = "CHANGE_ME/devia-gestion" ]; then
+        echo "Définissez DOCKERHUB_USER avant de publier : export DOCKERHUB_USER=moncompte"
+        exit 1
+    fi
     TAG="${2:-latest}"
     docker login
     docker buildx create --name deiva-builder --driver docker-container --use 2>/dev/null \

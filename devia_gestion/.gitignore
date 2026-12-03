@@ -48,6 +48,7 @@ node_modules/
 
 # Docker
 .dockerignore
+backups/
 
 # Documentation locale (livrables non versionnés)
 docs/
